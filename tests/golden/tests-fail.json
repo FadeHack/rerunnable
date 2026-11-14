@@ -255,7 +255,7 @@
     "errors": 0,
     "failed": 1,
     "failures": [
-      "tests.test_mean::test_mean_wrong"
+      "tests/test_mean.py::test_mean_wrong"
     ],
     "passed": 1,
     "skipped": 0,

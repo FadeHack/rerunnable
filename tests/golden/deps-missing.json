@@ -275,7 +275,7 @@
     "errors": 1,
     "failed": 0,
     "failures": [
-      "::tests.test_dump"
+      "tests/test_dump.py"
     ],
     "passed": 0,
     "skipped": 0,

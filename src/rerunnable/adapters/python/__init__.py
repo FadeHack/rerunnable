@@ -5,19 +5,23 @@ from rerunnable.adapters.base import (
     PROBE,
     WORK,
     AdapterInfo,
+    Candidate,
     DepSets,
     Detection,
+    EntryPoint,
     EnvPlan,
     FindingDraft,
     ProbePlan,
+    Signals,
     TestPlan,
     TestSummary,
 )
 from rerunnable.adapters.python import deps, detect, diagnose, env, tests
 from rerunnable.findings import Category, Severity
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PROBES = Path(__file__).parent / "probe"
+NOISE = ["**/__pycache__/**", "**/*.pyc", "**/.pytest_cache/**"]
 
 
 class PythonAdapter:
@@ -81,6 +85,7 @@ class PythonAdapter:
             scan_result="scan.json",
             trace=trace,
             trace_result="trace.json" if trace else None,
+            noise=NOISE,
         )
 
     def dep_sets(
@@ -90,3 +95,12 @@ class PythonAdapter:
 
     def diagnose(self, log: str) -> list[FindingDraft]:
         return diagnose.diagnose(log)
+
+    def rerun_tests(self, det: Detection, failed: list[str]) -> TestPlan | None:
+        return tests.rerun(det, failed)
+
+    def entry_points(self, det: Detection, repo: Path, cands: list[Candidate]) -> list[EntryPoint]:
+        return []
+
+    def signals(self, det: Detection, repo: Path, scan: Path) -> Signals:
+        return Signals()

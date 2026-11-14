@@ -279,7 +279,7 @@
     "errors": 1,
     "failed": 0,
     "failures": [
-      "::tests.test_parse"
+      "tests/test_parse.py"
     ],
     "passed": 0,
     "skipped": 0,

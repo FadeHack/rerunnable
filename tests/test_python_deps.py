@@ -182,6 +182,7 @@ def test_probe_plan_wraps_tests() -> None:
     assert p.trace == ["python", "/probe/trace.py", "/out/trace.json", "-m", "pytest", "-q"]
     assert set(p.files) == {"scan.py", "trace.py"}
     assert a.probe_plan(det(), None).trace is None
+    assert "**/__pycache__/**" in p.noise
 
 
 UV_MISSING = """\

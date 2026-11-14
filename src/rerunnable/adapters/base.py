@@ -7,11 +7,11 @@ and test summaries. The core runs everything and owns all verdict logic.
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from rerunnable.findings import Category, Severity
 
-INTERFACE_VERSION = 2
+INTERFACE_VERSION = 3
 
 # Paths inside every sandbox container.
 SRC = "/src"
@@ -88,13 +88,17 @@ class FindingDraft(Model):
 
 
 class ProbePlan(Model):
-    """Scripts mounted read-only at PROBE, the scan command, and the traced test command."""
+    """Scripts mounted read-only at PROBE, the scan command, and the traced test command.
+
+    `noise` lists globs under WORK that never count as command outputs.
+    """
 
     files: dict[str, str]
     scan: list[str]
     scan_result: str
     trace: list[str] | None = None
     trace_result: str | None = None
+    noise: list[str] = []
 
 
 Scope = Literal["default", "optional", "dev"]
@@ -139,6 +143,50 @@ class DepSets(Model):
     drafts: list[FindingDraft] = []
 
 
+class Candidate(Model):
+    """A shell line found in the docs."""
+
+    text: str
+    file: str
+    line: int
+
+
+class EntryPoint(Model):
+    argv: list[str]
+    source: str
+    line: int
+    action: Literal["run", "skip"]
+    reason: str | None = None
+
+    @model_validator(mode="after")
+    def check(self) -> "EntryPoint":
+        if self.action == "run" and not self.argv:
+            raise ValueError("a command to run needs argv")
+        if self.action == "skip" and not self.reason:
+            raise ValueError("a skipped command needs a reason")
+        return self
+
+
+class RandomUse(Model):
+    lib: str
+    call: str
+    file: str
+    line: int
+    seeded: bool
+    test_only: bool = False
+
+
+class PathUse(Model):
+    value: str
+    file: str
+    line: int
+
+
+class Signals(Model):
+    random: list[RandomUse] = []
+    paths: list[PathUse] = []
+
+
 class Adapter(Protocol):
     info: AdapterInfo
 
@@ -161,3 +209,11 @@ class Adapter(Protocol):
     ) -> DepSets: ...
 
     def diagnose(self, log: str) -> list[FindingDraft]: ...
+
+    def rerun_tests(self, det: Detection, failed: list[str]) -> TestPlan | None: ...
+
+    def entry_points(
+        self, det: Detection, repo: Path, cands: list[Candidate]
+    ) -> list[EntryPoint]: ...
+
+    def signals(self, det: Detection, repo: Path, scan: Path) -> Signals: ...

@@ -5,22 +5,46 @@ from rerunnable.adapters.base import OUT, Detection, TestPlan, TestSummary
 
 RESULT = "junit.xml"
 MAX_BYTES = 50 * 1024**2
+MAX_RERUN = 200
+# xunit1 records each test's file, which turns results back into node ids.
+BASE = [
+    "python",
+    "-m",
+    "pytest",
+    "-p",
+    "no:cacheprovider",
+    "-o",
+    "junit_family=xunit1",
+    f"--junitxml={OUT}/{RESULT}",
+]
 
 
 def plan(det: Detection) -> TestPlan | None:
     if not det.layout["tests"]:
         return None
-    argv = [
-        "python",
-        "-m",
-        "pytest",
-        "-p",
-        "no:cacheprovider",
-        "-o",
-        "junit_family=xunit2",
-        f"--junitxml={OUT}/{RESULT}",
-    ]
-    return TestPlan(argv=argv, result=RESULT)
+    return TestPlan(argv=BASE, result=RESULT)
+
+
+def rerun(det: Detection, failed: list[str]) -> TestPlan | None:
+    ids = [x for x in failed if ".py::" in x or x.endswith(".py")]
+    if not ids or len(failed) > MAX_RERUN:
+        return None
+    return TestPlan(argv=[*BASE, *ids], result=RESULT)
+
+
+def node_id(case: ET.Element) -> str:
+    cls = case.get("classname", "")
+    name = case.get("name", "")
+    f = case.get("file")
+    if not f or not f.endswith(".py"):
+        return f"{cls}::{name}"
+    if not cls:
+        return f
+    mod = f[:-3].replace("/", ".")
+    parts = [f]
+    if cls.startswith(mod + "."):
+        parts += cls[len(mod) + 1 :].split(".")
+    return "::".join([*parts, name])
 
 
 def parse(path: Path) -> TestSummary:
@@ -37,7 +61,7 @@ def parse(path: Path) -> TestSummary:
         skipped += int(s.get("skipped", 0))
         for case in s.iter("testcase"):
             if case.find("failure") is not None or case.find("error") is not None:
-                failures.append(f"{case.get('classname', '')}::{case.get('name', '')}")
+                failures.append(node_id(case))
     return TestSummary(
         total=total,
         passed=total - failed - errors - skipped,
