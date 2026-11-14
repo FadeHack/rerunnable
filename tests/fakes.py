@@ -1,0 +1,51 @@
+from pathlib import Path
+
+from rerunnable.adapters.base import Image
+from rerunnable.commands import now
+from rerunnable.evidence import Evidence, Store
+from rerunnable.sandbox import Limits, Phase, Sandbox
+
+
+class FakeSandbox(Sandbox):
+    """Answers commands from a table instead of running Docker."""
+
+    def __init__(self, root: Path, answers: dict[str, tuple[int | None, str]]) -> None:
+        super().__init__(Store(root, tool_version="0.1.0"), "fake", root, Limits())
+        self.answers = answers
+        self.calls: list[tuple[Phase, list[str]]] = []
+        self.image_ok = True
+
+    def ensure_image(self, img: Image, stage: str = "env") -> tuple[str | None, list[str]]:
+        t = now()
+        e = self.store.record(stage, t, t, note="fake image")
+        if not self.image_ok:
+            return None, [e.id]
+        self.image_id = "sha256:fake"
+        return self.image_id, [e.id]
+
+    def create_volume(self, stage: str = "env") -> Evidence:
+        t = now()
+        return self.store.record(stage, t, t, note="fake volume")
+
+    def run(
+        self,
+        phase: Phase,
+        cmd: list[str],
+        env: dict[str, str],
+        stage: str,
+        timeout: float | None = None,
+    ) -> Evidence:
+        self.calls.append((phase, cmd))
+        code, out = self.answers.get(" ".join(cmd), (0, ""))
+        note = "timed out after 1s" if code is None else None
+        t = now()
+        return self.store.record(
+            stage,
+            t,
+            t,
+            command=cmd,
+            exit_code=code,
+            stdout=out.encode(),
+            stderr=b"boom\n" if code else b"",
+            note=note,
+        )

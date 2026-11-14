@@ -8,7 +8,7 @@ from rerunnable.adapters.base import (
     TestPlan,
     TestSummary,
 )
-from rerunnable.adapters.python import detect
+from rerunnable.adapters.python import detect, env
 from rerunnable.findings import Category, Severity
 
 VERSION = "0.1.0"
@@ -53,7 +53,7 @@ class PythonAdapter:
         return out
 
     def env_plan(self, det: Detection) -> EnvPlan:
-        raise NotImplementedError
+        return env.plan(det)
 
     def test_plan(self, det: Detection) -> TestPlan | None:
         raise NotImplementedError
