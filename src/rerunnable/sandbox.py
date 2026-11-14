@@ -57,21 +57,17 @@ class Sandbox:
         return f"{img.name}-{h}"
 
     def ensure_image(self, img: Image, stage: str = "env") -> tuple[str | None, list[str]]:
-        """Build the image if missing. Returns (image id, evidence ids)."""
+        """Build the image (a no-op when cached). Returns (image id, evidence ids)."""
         tag = self.tag(img)
-        fmt = ["image", "inspect", "--format", "{{.Id}}", tag]
-        e, out = self.docker(stage, fmt, timeout=60)
+        build = ["build", "--label", "rerunnable.image=1", "-t", tag, "-"]
+        e, _ = self.docker(stage, build, stdin=img.dockerfile.encode(), timeout=1800)
         ids = [e.id]
         if e.exit_code != 0:
-            build = ["build", "--label", "rerunnable.image=1", "-t", tag, "-"]
-            e, _ = self.docker(stage, build, stdin=img.dockerfile.encode(), timeout=1800)
-            ids.append(e.id)
-            if e.exit_code != 0:
-                return None, ids
-            e, out = self.docker(stage, fmt, timeout=60)
-            ids.append(e.id)
-            if e.exit_code != 0:
-                return None, ids
+            return None, ids
+        e, out = self.docker(stage, ["image", "inspect", "--format", "{{.Id}}", tag], timeout=60)
+        ids.append(e.id)
+        if e.exit_code != 0:
+            return None, ids
         self.image_id = out.decode().strip()
         self.image_tag = tag
         return self.image_id, ids
@@ -139,6 +135,8 @@ class Sandbox:
         e, _ = self.docker(stage, args, timeout=limit, eid=eid)
         if timed_out(e):
             self.docker(stage, ["kill", name], timeout=60)
+        if not any(out.iterdir()):
+            out.rmdir()
         return e
 
     def cleanup(self, stage: str = "cleanup") -> None:

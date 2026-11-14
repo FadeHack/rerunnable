@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from rerunnable.adapters.base import TestSummary
 from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Finding, Inconclusive, Verdict, verdict
 
@@ -31,6 +32,10 @@ class RunMeta(BaseModel):
     ref: str | None = None
     commit: str | None = None
     tree_sha256: str | None = None
+    dirty: bool | None = None
+    size_bytes: int | None = None
+    license: str | None = None
+    languages: dict[str, int] = {}
     adapter: str | None = None
     language_version: str | None = None
     llm: str = "disabled"
@@ -58,6 +63,8 @@ class Report(BaseModel):
     findings: list[Finding]
     inconclusive: list[Inconclusive]
     environment: Environment | None = None
+    discovery: dict[str, Any] | None = None
+    tests: TestSummary | None = None
     evidence: list[Evidence]
     summary: str | None = None
 
@@ -70,6 +77,8 @@ def build(
     *,
     checks_run: list[str],
     environment: Environment | None = None,
+    discovery: dict[str, Any] | None = None,
+    tests: TestSummary | None = None,
 ) -> Report:
     known = {e.id for e in evidence}
     refs = [(f.id, f.evidence) for f in findings]
@@ -88,6 +97,8 @@ def build(
         findings=fs,
         inconclusive=inconclusive,
         environment=environment,
+        discovery=discovery,
+        tests=tests,
         evidence=evidence,
     )
 

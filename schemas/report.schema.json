@@ -387,6 +387,18 @@
           "title": "Config",
           "type": "object"
         },
+        "dirty": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dirty"
+        },
         "docker_version": {
           "anyOf": [
             {
@@ -424,6 +436,26 @@
           "default": null,
           "title": "Language Version"
         },
+        "languages": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "title": "Languages",
+          "type": "object"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License"
+        },
         "llm": {
           "default": "disabled",
           "title": "Llm",
@@ -444,6 +476,18 @@
         "run_id": {
           "title": "Run Id",
           "type": "string"
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size Bytes"
         },
         "started": {
           "format": "date-time",
@@ -494,6 +538,48 @@
       "title": "Severity",
       "type": "string"
     },
+    "TestSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "errors": {
+          "title": "Errors",
+          "type": "integer"
+        },
+        "failed": {
+          "title": "Failed",
+          "type": "integer"
+        },
+        "failures": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Failures",
+          "type": "array"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "integer"
+        },
+        "skipped": {
+          "title": "Skipped",
+          "type": "integer"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "passed",
+        "failed",
+        "errors",
+        "skipped"
+      ],
+      "title": "TestSummary",
+      "type": "object"
+    },
     "Verdict": {
       "enum": [
         "PASS",
@@ -520,6 +606,19 @@
       },
       "title": "Checks Run",
       "type": "array"
+    },
+    "discovery": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Discovery"
     },
     "environment": {
       "anyOf": [
@@ -572,6 +671,17 @@
       ],
       "default": null,
       "title": "Summary"
+    },
+    "tests": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TestSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "verdict": {
       "$ref": "#/$defs/Verdict"

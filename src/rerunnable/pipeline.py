@@ -1,0 +1,172 @@
+import json
+import platform
+import secrets
+import shutil
+import tempfile
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from rerunnable import __version__, commands
+from rerunnable.discovery import discover
+from rerunnable.envbuild import build as build_env
+from rerunnable.evidence import Store
+from rerunnable.findings import Category, Inconclusive, Outcome, make
+from rerunnable.intake import MAX_BYTES, IntakeError, intake
+from rerunnable.report import Report, RunMeta, build, write
+from rerunnable.runner import run_tests
+from rerunnable.sandbox import Limits, Sandbox
+
+Progress = Callable[[str, str], None]
+
+
+@dataclass(frozen=True)
+class Options:
+    ref: str | None = None
+    adapter: str | None = None
+    limits: Limits = Limits()
+    max_bytes: int = MAX_BYTES
+
+
+def quiet(stage: str, msg: str) -> None:
+    pass
+
+
+def new_run_id() -> str:
+    return commands.now().strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
+
+
+def docker_version(store: Store) -> str | None:
+    fmt = ["docker", "version", "--format", "{{.Server.Version}}"]
+    e, out = commands.run(store, "meta", fmt, timeout=30)
+    return out.decode().strip() if e.exit_code == 0 else None
+
+
+def audit(
+    target: str, out_root: Path, opts: Options = Options(), on: Progress = quiet
+) -> tuple[Report, Path]:
+    run_id = new_run_id()
+    root = out_root / run_id
+    store = Store(root, tool_version=__version__)
+    config: dict[str, Any] = {**asdict(opts), "target": target}
+    (root / "config.json").write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
+    started = commands.now()
+    meta: dict[str, Any] = {
+        "tool_version": __version__,
+        "run_id": run_id,
+        "started": started,
+        "host_os": platform.system(),
+        "host_arch": platform.machine(),
+        "target": target,
+        "ref": opts.ref,
+        "config": config,
+    }
+    out = Outcome()
+    extra: dict[str, Any] = {}
+    tmp = Path(tempfile.mkdtemp(prefix="rerunnable-"))
+    try:
+        meta["docker_version"] = docker_version(store)
+        extra = stages(target, tmp / "repo", store, run_id, opts, on, meta, out)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    meta["ended"] = commands.now()
+    report = build(
+        RunMeta(**meta),
+        out.findings,
+        out.inconclusive,
+        store.records,
+        checks_run=out.checks,
+        **extra,
+    )
+    write(report, root)
+    on("report", f"{report.verdict} written to {root / 'report.json'}")
+    return report, root
+
+
+def stages(
+    target: str,
+    wc: Path,
+    store: Store,
+    run_id: str,
+    opts: Options,
+    on: Progress,
+    meta: dict[str, Any],
+    out: Outcome,
+) -> dict[str, Any]:
+    on("intake", f"fetching {target}")
+    try:
+        it = intake(target, opts.ref, store, wc, opts.max_bytes)
+    except IntakeError as e:
+        out.inconclusive.append(Inconclusive(item="intake", reason=e.reason, evidence=e.evidence))
+        on("intake", f"failed: {e.reason}")
+        return {}
+    meta.update(
+        commit=it.commit,
+        tree_sha256=it.tree_sha256,
+        dirty=it.dirty,
+        size_bytes=it.size,
+        license=it.license,
+        languages=it.languages,
+    )
+    on("intake", f"commit {it.commit or 'none'}, {it.size} bytes")
+
+    on("discovery", "scanning layout")
+    d = discover(it.path, store, opts.adapter)
+    disc: dict[str, Any] = {"generic": d.generic}
+    if d.adapter is None or d.detection is None:
+        out.findings.append(
+            make(
+                Category.UNSUPPORTED_LAYOUT,
+                "No supported project layout",
+                "No installed adapter recognized this repository.",
+                [d.evidence],
+                stage="discovery",
+            )
+        )
+        out.inconclusive.append(
+            Inconclusive(item="audit", reason="out of scope", evidence=[d.evidence])
+        )
+        on("discovery", "no supported layout")
+        return {"discovery": disc}
+
+    det = d.detection
+    disc.update(found=det.found, missing=det.missing)
+    meta.update(adapter=d.adapter.info.name, language_version=det.language_version)
+    for fd in d.drafts:
+        out.findings.append(
+            make(
+                fd.category,
+                fd.title,
+                fd.detail,
+                [d.evidence],
+                stage="discovery",
+                severity=fd.severity,
+                hint=fd.hint,
+            )
+        )
+    on("discovery", f"{d.adapter.info.language} {det.language_version}")
+
+    sb = Sandbox(store, run_id, it.path, opts.limits)
+    extra: dict[str, Any] = {"discovery": disc}
+    try:
+        on("env", "building environment")
+        plan = d.adapter.env_plan(det)
+        env = build_env(sb, plan)
+        out.extend(env.outcome)
+        extra["environment"] = env.environment
+        if not env.ok:
+            on("env", "failed")
+            return extra
+        on("env", f"{env.environment.packages if env.environment else '?'} packages")
+
+        on("test", "running tests")
+        tr = run_tests(sb, d.adapter, det, plan.env, d.evidence)
+        out.extend(tr.outcome)
+        extra["tests"] = tr.summary
+        s = tr.summary
+        on("test", f"{s.passed}/{s.total} passed" if s else "no results")
+    finally:
+        sb.cleanup()
+    return extra
