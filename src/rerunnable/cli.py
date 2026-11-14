@@ -6,7 +6,7 @@ from rich.console import Console
 
 from rerunnable import __version__, commands, doctor
 from rerunnable.exitcodes import Exit
-from rerunnable.findings import Verdict
+from rerunnable.findings import Verdict, counts
 from rerunnable.intake import MAX_BYTES
 from rerunnable.pipeline import Options, audit
 from rerunnable.report import Report
@@ -52,7 +52,9 @@ def doctor_cmd(
 
 def summary(con: Console, r: Report, root: Path) -> None:
     con.print()
-    con.print(f"[bold]{r.verdict}[/bold]  {r.run.target} @ {r.run.commit or 'no commit'}")
+    c = counts(r.findings)
+    head = f"{r.verdict} ({c})" if c else str(r.verdict)
+    con.print(f"[bold]{head}[/bold]  {r.run.target} @ {r.run.commit or 'no commit'}")
     for f in r.findings:
         con.print(f"  {f.severity:<8} {f.category}  {f.title}", markup=False)
     for i in r.inconclusive:

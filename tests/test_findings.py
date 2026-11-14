@@ -8,6 +8,7 @@ from rerunnable.findings import (
     Inconclusive,
     Severity,
     Verdict,
+    counts,
     make,
     verdict,
 )
@@ -71,3 +72,15 @@ def test_fail_beats_inconclusive() -> None:
 
 def test_after_repair_ignored() -> None:
     assert verdict([f(Category.INSTALL_FAILED, scope="after_repair")], []) == Verdict.PASS
+
+
+def test_counts() -> None:
+    fs = [
+        f(Category.TESTS_NOT_FOUND),
+        f(Category.UNDECLARED_DEPENDENCY),
+        f(Category.UNPINNED_OR_LOOSE_DEPENDENCY),
+        f(Category.UNSUPPORTED_LAYOUT),
+        f(Category.INSTALL_FAILED, scope="after_repair"),
+    ]
+    assert counts(fs) == "2 high, 1 medium"
+    assert counts([]) == ""

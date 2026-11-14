@@ -147,3 +147,12 @@ def verdict(findings: list[Finding], inconclusive: list[Inconclusive]) -> Verdic
     if sevs - {S.INFO}:
         return Verdict.PASS_WITH_WARNINGS
     return Verdict.PASS
+
+
+def counts(findings: list[Finding]) -> str:
+    """Severity counts for as-is findings, worst first, info left out."""
+    n = {s: 0 for s in Severity}
+    for f in findings:
+        if f.scope == "as_is":
+            n[f.severity] += 1
+    return ", ".join(f"{n[s]} {s}" for s in Severity if s != S.INFO and n[s])
