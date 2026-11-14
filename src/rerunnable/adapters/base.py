@@ -60,11 +60,15 @@ class EnvPlan(Model):
 
 
 class TestPlan(Model):
+    __test__ = False
+
     argv: list[str]
     result: str
 
 
 class TestSummary(Model):
+    __test__ = False
+
     total: int
     passed: int
     failed: int
