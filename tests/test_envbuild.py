@@ -3,6 +3,7 @@ from pathlib import Path
 from fakes import FakeSandbox
 
 from rerunnable.adapters.base import EnvPlan, Image, Step
+from rerunnable.adapters.python import PythonAdapter
 from rerunnable.envbuild import build
 from rerunnable.findings import Category
 
@@ -77,3 +78,39 @@ def test_image_failure(tmp_path: Path) -> None:
     r = build(sb, PLAN)
     assert not r.ok and cats(r) == []
     assert r.outcome.inconclusive[0].item == "environment"
+
+
+def test_install_failure_is_diagnosed(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {"install .": (1, "fatal error: yaml.h: No such file or directory")})
+    a = PythonAdapter()
+    r = build(sb, PLAN, diagnose=a.diagnose)
+    assert not r.ok
+    assert cats(r) == [Category.INSTALL_FAILED, Category.SYSTEM_LIBRARY_MISSING]
+    assert r.outcome.findings[0].evidence == r.outcome.findings[1].evidence
+
+
+def test_proxy_blocks_are_findings(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {"freeze": (0, "a==1\n")})
+    sb.requests = [
+        {"host": "pypi.org", "allowed": True},
+        {"host": "example.com", "allowed": False},
+    ]
+    r = build(sb, PLAN, hosts=["pypi.org"])
+    assert r.ok and sb.hosts == ["pypi.org"]
+    (f,) = r.outcome.findings
+    assert f.category == Category.RUNTIME_NETWORK_ACCESS
+    assert "example.com" in f.detail and "pypi.org" not in f.detail
+
+
+def test_proxy_start_failure_is_inconclusive(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {})
+    sb.net_ok = False
+    r = build(sb, PLAN, hosts=["pypi.org"])
+    assert not r.ok and r.outcome.inconclusive[0].item == "environment"
+
+
+def test_harness_flag(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {"has runner": (1, "")})
+    assert build(sb, PLAN).harness
+    sb = FakeSandbox(tmp_path / "b", {})
+    assert not build(sb, PLAN).harness

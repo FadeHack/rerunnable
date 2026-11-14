@@ -100,3 +100,23 @@ def test_bad_xml(tmp_path: Path) -> None:
     sb = Box(tmp_path, "<not xml")
     r = run_tests(sb, A, DET, {}, disc(sb))
     assert cats(r) == [] and "could not read" in r.outcome.inconclusive[0].reason
+
+
+def test_custom_argv_and_eid(tmp_path: Path) -> None:
+    sb = Box(tmp_path, junit(1))
+    r = run_tests(sb, A, DET, {}, disc(sb), argv=["traced"])
+    assert sb.store.records[-1].command == ["traced"]
+    assert r.eid == sb.store.records[-1].id
+
+
+def test_failure_is_diagnosed(tmp_path: Path) -> None:
+    class Lib(Box):
+        def run(self, phase, cmd, env, stage, timeout=None):  # type: ignore[no-untyped-def]
+            eid = self.store.next_id()
+            (self.store.artifact_dir(eid) / "junit.xml").write_text(junit(1, 1))
+            t = now()
+            err = b"ImportError: libGL.so.1: cannot open shared object file\n"
+            return self.store.record(stage, t, t, eid=eid, command=cmd, exit_code=1, stdout=err)
+
+    r = run_tests(Lib(tmp_path, None), A, DET, {}, "e0000")
+    assert cats(r) == [Category.TESTS_FAIL_AS_IS, Category.SYSTEM_LIBRARY_MISSING]

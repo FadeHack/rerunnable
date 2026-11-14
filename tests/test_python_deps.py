@@ -1,0 +1,232 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from rerunnable.adapters.base import Detection
+from rerunnable.adapters.python import PythonAdapter
+from rerunnable.adapters.python.deps import dep_sets, hosts, lowest_allowed
+from rerunnable.adapters.python.diagnose import diagnose
+from rerunnable.findings import Category, Severity
+
+
+def det(spec: str | None = ">=3.10", lock: bool = False, ok: bool = True) -> Detection:
+    return Detection(
+        adapter="python",
+        language_version="3.12",
+        found={"lock": ["uv.lock"] if lock else []},
+        missing=[],
+        layout={"requires_python": spec, "version_ok": ok},
+    )
+
+
+def imp(module: str, path: str = "pkg/a.py", **kw: Any) -> dict[str, Any]:
+    return {
+        "module": module,
+        "path": path,
+        "line": 1,
+        "guarded": False,
+        "top": True,
+        "test": path.startswith("tests/"),
+        **kw,
+    }
+
+
+def scan_file(tmp_path: Path, imports: list[dict[str, Any]], **kw: Any) -> Path:
+    data = {
+        "python": "3.12",
+        "stdlib": ["json", "os"],
+        "local": ["pkg", "a"],
+        "versions": {"pkg/a.py": "3.7"},
+        "imports": imports,
+        "dists": [
+            {"name": "rich", "version": "14.0.0", "modules": ["rich"], "tool": False},
+            {"name": "pygments", "version": "2.19.0", "modules": ["pygments"], "tool": False},
+            {"name": "pyyaml", "version": "6.0.2", "modules": ["_yaml", "yaml"], "tool": False},
+            {
+                "name": "pytest",
+                "version": "9.2.0",
+                "modules": ["_pytest", "py", "pytest"],
+                "tool": False,
+            },
+            {"name": "pkg", "version": "0.1.0", "modules": ["pkg"], "tool": False},
+        ],
+        "truncated": False,
+        **kw,
+    }
+    p = tmp_path / "scan.json"
+    p.write_text(json.dumps(data))
+    return p
+
+
+def repo(tmp_path: Path, deps: str = '["rich==14.0.0"]', extra: str = "") -> Path:
+    r = tmp_path / "repo"
+    r.mkdir(exist_ok=True)
+    (r / "pyproject.toml").write_text(f'[project]\nname = "pkg"\ndependencies = {deps}\n{extra}')
+    return r
+
+
+def by_module(tmp_path: Path, imports: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
+    s = dep_sets(det(), repo(tmp_path, **kw), scan_file(tmp_path, imports), None, False)
+    return {u.module: u for u in s.uses}
+
+
+def test_kinds_and_owners(tmp_path: Path) -> None:
+    got = by_module(tmp_path, [imp("json"), imp("pkg"), imp("rich"), imp("yaml"), imp("tomli_w")])
+    assert got["json"].kind == "stdlib"
+    assert got["pkg"].kind == "local"
+    assert (got["rich"].kind, got["rich"].dist, got["rich"].installed) == (
+        "third_party",
+        "rich",
+        True,
+    )
+    assert got["yaml"].dist == "pyyaml"
+    assert (got["tomli_w"].dist, got["tomli_w"].installed) == ("tomli-w", False)
+
+
+def test_alias_for_missing_module(tmp_path: Path) -> None:
+    s = scan_file(tmp_path, [imp("sklearn")], dists=[])
+    u = dep_sets(det(), repo(tmp_path), s, None, False).uses[0]
+    assert (u.dist, u.installed) == ("scikit-learn", False)
+
+
+def test_flags(tmp_path: Path) -> None:
+    got = by_module(
+        tmp_path,
+        [
+            imp("rich", guarded=True),
+            imp("pygments", top=False),
+            imp("yaml", path="tests/test_a.py"),
+        ],
+    )
+    assert got["rich"].guarded and not got["rich"].default_path
+    assert not got["pygments"].default_path and not got["pygments"].test_only
+    assert got["yaml"].test_only and not got["yaml"].default_path
+
+
+def test_setup_script_is_not_default_path(tmp_path: Path) -> None:
+    got = by_module(tmp_path, [imp("setuptools", path="setup.py")])
+    assert not got["setuptools"].default_path
+
+
+def test_runtime_only_uses(tmp_path: Path) -> None:
+    trace = tmp_path / "trace.json"
+    trace.write_text(json.dumps({"modules": ["pygments", "json", "unknownmod", "rich"]}))
+    s = dep_sets(det(), repo(tmp_path), scan_file(tmp_path, [imp("rich")]), trace, False)
+    got = {u.module: u for u in s.uses}
+    assert got["rich"].runtime and got["rich"].static
+    assert got["pygments"].runtime and not got["pygments"].static
+    assert "json" not in got and "unknownmod" not in got
+    assert s.traced
+
+
+def test_harness_runner_counts_as_declared(tmp_path: Path) -> None:
+    s = dep_sets(det(), repo(tmp_path), scan_file(tmp_path, []), None, True)
+    assert any(d.name == "pytest" and d.scope == "dev" for d in s.declared)
+
+
+def test_installed_and_lock(tmp_path: Path) -> None:
+    s = dep_sets(det(lock=True), repo(tmp_path), scan_file(tmp_path, []), None, False)
+    assert s.locked
+    assert {d.name for d in s.installed} >= {"rich", "pyyaml"}
+
+
+def versions(tmp_path: Path, spec: str | None, v: str) -> list[Any]:
+    s = scan_file(tmp_path, [], versions={"pkg/a.py": v, "pkg/b.py": None})
+    return dep_sets(det(spec), repo(tmp_path), s, None, False).drafts
+
+
+def test_version_needed_without_constraint(tmp_path: Path) -> None:
+    (d,) = versions(tmp_path, None, "3.12")
+    assert d.severity == Severity.MEDIUM and d.replaces == d.category
+    assert "3.12" in d.title and "pkg/a.py" in d.detail
+
+
+def test_old_syntax_without_constraint_is_left_to_discovery(tmp_path: Path) -> None:
+    assert versions(tmp_path, None, "3.10") == []
+
+
+def test_constraint_too_low(tmp_path: Path) -> None:
+    (d,) = versions(tmp_path, ">=3.8", "3.10")
+    assert "3.8" in d.title and d.replaces is None
+
+
+def test_constraint_fine(tmp_path: Path) -> None:
+    assert versions(tmp_path, ">=3.12", "3.12") == []
+
+
+@pytest.mark.parametrize(("spec", "low"), [(">=3.8", (3, 8)), ("~=3.11", (3, 11)), ("bad", None)])
+def test_lowest_allowed(spec: str, low: tuple[int, int] | None) -> None:
+    assert lowest_allowed(spec) == low
+
+
+def test_static_conflict_draft(tmp_path: Path) -> None:
+    r = repo(tmp_path, deps='["packaging>=24"]')
+    (r / "requirements.txt").write_text("packaging==23.2\n")
+    (d,) = dep_sets(det(), r, scan_file(tmp_path, []), None, False).drafts
+    assert d.category == Category.CONFLICTING_DEPENDENCY_CONSTRAINTS
+
+
+def test_hosts(tmp_path: Path) -> None:
+    r = repo(tmp_path, deps='["lib @ git+https://github.com/o/lib.git@v1"]')
+    (r / "requirements.txt").write_text("--extra-index-url https://download.pytorch.org/whl\n")
+    assert hosts(r) == ["download.pytorch.org", "files.pythonhosted.org", "github.com", "pypi.org"]
+
+
+def test_probe_plan_wraps_tests() -> None:
+    a = PythonAdapter()
+    from rerunnable.adapters.base import TestPlan
+
+    p = a.probe_plan(det(), TestPlan(argv=["python", "-m", "pytest", "-q"], result="junit.xml"))
+    assert p.trace == ["python", "/probe/trace.py", "/out/trace.json", "-m", "pytest", "-q"]
+    assert set(p.files) == {"scan.py", "trace.py"}
+    assert a.probe_plan(det(), None).trace is None
+
+
+UV_MISSING = """\
+  x No solution found when resolving dependencies:
+  `-> Because rerunnable-fixture-missing-package was not found in the package registry and you
+      require rerunnable-fixture-missing-package==1.0, we can conclude that your requirements are
+      unsatisfiable.
+"""
+UV_CONFLICT = """\
+  x No solution found when resolving dependencies:
+  `-> Because you require packaging==23.2 and packaging>=24, we can conclude that your
+      requirements are unsatisfiable.
+"""
+GCC = """\
+      src/native.c:1:10: fatal error: yaml.h: No such file or directory
+          1 | #include <yaml.h>
+      compilation terminated.
+      error: command '/usr/bin/gcc' failed with exit code 1
+"""
+
+
+def test_diagnose_conflict() -> None:
+    (d,) = diagnose(UV_CONFLICT)
+    assert d.category == Category.CONFLICTING_DEPENDENCY_CONSTRAINTS
+    assert "packaging==23.2" in d.detail
+
+
+def test_diagnose_missing_package_is_not_a_conflict() -> None:
+    assert diagnose(UV_MISSING) == []
+
+
+@pytest.mark.parametrize(
+    ("log", "name"),
+    [
+        (GCC, "yaml.h"),
+        ("/usr/bin/ld: cannot find -lhdf5: No such file or directory", "hdf5"),
+        ("ImportError: libGL.so.1: cannot open shared object file: No such file", "libGL.so.1"),
+        ("Package 'cairo' was not found in the pkg-config search path", "cairo"),
+    ],
+)
+def test_diagnose_system(log: str, name: str) -> None:
+    (d,) = diagnose(log + log)
+    assert d.category == Category.SYSTEM_LIBRARY_MISSING
+    assert name in d.title
+
+
+def test_diagnose_nothing() -> None:
+    assert diagnose("AssertionError: 1 != 2") == []

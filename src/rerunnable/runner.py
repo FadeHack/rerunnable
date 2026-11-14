@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from rerunnable.adapters.base import Adapter, Detection, TestSummary
-from rerunnable.envbuild import limit_finding, tail
+from rerunnable.envbuild import diagnosed, limit_finding, tail
 from rerunnable.findings import Category, Inconclusive, Outcome, make
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
@@ -15,6 +15,7 @@ class TestResult:
 
     outcome: Outcome
     summary: TestSummary | None = None
+    eid: str | None = None
 
 
 def not_found(eid: str, why: str) -> Outcome:
@@ -34,14 +35,20 @@ def not_found(eid: str, why: str) -> Outcome:
 
 
 def run_tests(
-    sb: Sandbox, adapter: Adapter, det: Detection, env: dict[str, str], discovery_eid: str
+    sb: Sandbox,
+    adapter: Adapter,
+    det: Detection,
+    env: dict[str, str],
+    discovery_eid: str,
+    argv: list[str] | None = None,
 ) -> TestResult:
+    """Runs the adapter's test plan. `argv` replaces its command, for example a traced one."""
     plan = adapter.test_plan(det)
     if plan is None:
         return TestResult(not_found(discovery_eid, "Discovery found no test files."))
 
     out = Outcome()
-    e = sb.run("exec", plan.argv, env, STAGE)
+    e = sb.run("exec", argv or plan.argv, env, STAGE)
     if timed_out(e) or killed(e):
         out.findings.append(limit_finding(e, "Test run", STAGE))
         out.inconclusive.append(
@@ -62,7 +69,8 @@ def run_tests(
                 stage=STAGE,
             )
         )
-        return TestResult(out)
+        out.findings += diagnosed(sb, e, adapter.diagnose, STAGE)
+        return TestResult(out, eid=e.id)
 
     try:
         s = adapter.parse_tests(result)
@@ -70,10 +78,10 @@ def run_tests(
         out.inconclusive.append(
             Inconclusive(item="tests", reason=f"could not read test results: {ex}", evidence=[e.id])
         )
-        return TestResult(out)
+        return TestResult(out, eid=e.id)
 
     if s.total == 0:
-        return TestResult(not_found(e.id, "The test runner collected no tests."), s)
+        return TestResult(not_found(e.id, "The test runner collected no tests."), s, e.id)
 
     out.checks.append("tests")
     bad = s.failed + s.errors
@@ -92,4 +100,5 @@ def run_tests(
                 stage=STAGE,
             )
         )
-    return TestResult(out, s)
+        out.findings += diagnosed(sb, e, adapter.diagnose, STAGE)
+    return TestResult(out, s, e.id)

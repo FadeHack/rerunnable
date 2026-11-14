@@ -14,6 +14,8 @@ class FakeSandbox(Sandbox):
         self.answers = answers
         self.calls: list[tuple[Phase, list[str]]] = []
         self.image_ok = True
+        self.net_ok = True
+        self.requests: list[dict[str, object]] = []
 
     def ensure_image(self, img: Image, stage: str = "env") -> tuple[str | None, list[str]]:
         t = now()
@@ -22,6 +24,15 @@ class FakeSandbox(Sandbox):
             return None, [e.id]
         self.image_id = "sha256:fake"
         return self.image_id, [e.id]
+
+    def start_network(self, hosts: list[str], stage: str = "env") -> tuple[bool, list[str]]:
+        t = now()
+        self.hosts = hosts
+        return self.net_ok, [self.store.record(stage, t, t, note="fake network").id]
+
+    def stop_network(self, stage: str = "env") -> tuple[Evidence, list[dict[str, object]]]:
+        t = now()
+        return self.store.record(stage, t, t, note="fake proxy log"), self.requests
 
     def create_volume(self, stage: str = "env") -> Evidence:
         t = now()

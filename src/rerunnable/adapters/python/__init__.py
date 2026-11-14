@@ -1,17 +1,23 @@
 from pathlib import Path
 
 from rerunnable.adapters.base import (
+    OUT,
+    PROBE,
+    WORK,
     AdapterInfo,
+    DepSets,
     Detection,
     EnvPlan,
     FindingDraft,
+    ProbePlan,
     TestPlan,
     TestSummary,
 )
-from rerunnable.adapters.python import detect, env, tests
+from rerunnable.adapters.python import deps, detect, diagnose, env, tests
 from rerunnable.findings import Category, Severity
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+PROBES = Path(__file__).parent / "probe"
 
 
 class PythonAdapter:
@@ -60,3 +66,27 @@ class PythonAdapter:
 
     def parse_tests(self, result: Path) -> TestSummary:
         return tests.parse(result)
+
+    def allow_hosts(self, det: Detection, repo: Path) -> list[str]:
+        return deps.hosts(repo)
+
+    def probe_plan(self, det: Detection, test: TestPlan | None) -> ProbePlan:
+        files = {n: (PROBES / n).read_text() for n in ["scan.py", "trace.py"]}
+        trace = None
+        if test and test.argv[:2] == ["python", "-m"]:
+            trace = ["python", f"{PROBE}/trace.py", f"{OUT}/trace.json", *test.argv[1:]]
+        return ProbePlan(
+            files=files,
+            scan=["python", "-I", f"{PROBE}/scan.py", WORK, f"{OUT}/scan.json"],
+            scan_result="scan.json",
+            trace=trace,
+            trace_result="trace.json" if trace else None,
+        )
+
+    def dep_sets(
+        self, det: Detection, repo: Path, scan: Path, trace: Path | None, harness: bool
+    ) -> DepSets:
+        return deps.dep_sets(det, repo, scan, trace, harness)
+
+    def diagnose(self, log: str) -> list[FindingDraft]:
+        return diagnose.diagnose(log)

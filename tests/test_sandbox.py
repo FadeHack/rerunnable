@@ -48,6 +48,20 @@ def test_argv_flags(tmp_path: Path) -> None:
     assert f"{sb.volume}:/env:rw" in " ".join(i)
 
 
+def test_argv_proxy_and_probe(tmp_path: Path) -> None:
+    sb = box(tmp_path)
+    sb.image_tag = "img"
+    sb.net = "rr-x-net"
+    sb.probe = tmp_path / "probe"
+    i = " ".join(sb.argv("install", "n", tmp_path, {}, ["true"]))
+    assert "--network rr-x-net" in i
+    assert f"HTTPS_PROXY=http://{sb.proxy_name}:3128" in i
+    assert f"{sb.probe.resolve()}:/probe:ro" in i
+    e = " ".join(sb.argv("exec", "n", tmp_path, {}, ["true"]))
+    assert "--network none" in e
+    assert "PROXY" not in e
+
+
 @pytest.fixture
 def live(tmp_path: Path) -> Iterator[Sandbox]:
     sb = box(tmp_path, timeout=60)
@@ -116,3 +130,19 @@ def test_timeout_kills(live: Sandbox) -> None:
     assert timed_out(e)
     ps = live.store.records[-1]
     assert ps.command and ps.command[:2] == ["docker", "kill"]
+
+
+@pytest.mark.docker
+def test_install_network_only_through_proxy(live: Sandbox) -> None:
+    ok, _ = live.start_network(["pypi.org"])
+    assert ok
+    try:
+        e = live.run("install", ["wget", "-q", "-O-", "http://example.com/"], {}, "env", timeout=30)
+        assert e.exit_code != 0
+        direct = ["sh", "-c", "unset http_proxy HTTP_PROXY; wget -q -T 5 -O- http://example.com/"]
+        e = live.run("install", direct, {}, "env", timeout=30)
+        assert e.exit_code != 0
+    finally:
+        ev, reqs = live.stop_network()
+    assert [(r["host"], r["allowed"]) for r in reqs] == [("example.com", False)]
+    assert ev.artifacts

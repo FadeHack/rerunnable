@@ -1,16 +1,27 @@
 import hashlib
+import json
+import shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from rerunnable import commands
-from rerunnable.adapters.base import ENV, OUT, SRC, WORK, Image
+from rerunnable import commands, proxy
+from rerunnable.adapters.base import ENV, OUT, PROBE, SRC, WORK, Image
 from rerunnable.evidence import Evidence, Store
 
 Phase = Literal["install", "exec"]
 UID = "10001:10001"
 LABEL = "rerunnable.run"
 KILLED = 137
+PORT = 3128
+# The proxy is part of the tool, so it runs on the tool's own pinned runtime.
+PROXY_IMAGE = (
+    "python:3.13-slim-trixie"
+    "@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90"
+)
+PROXY_LOG = "requests.jsonl"
+READY_WAIT = 30
 
 
 @dataclass(frozen=True)
@@ -32,6 +43,10 @@ class Sandbox:
         self.volume = f"rr-{run_id}-env"
         self.image_id: str | None = None
         self.image_tag = ""
+        self.probe: Path | None = None
+        self.net: str | None = None
+        self.proxy_name = f"rr-{run_id}-proxy"
+        self.net_dir = store.root / "net"
 
     def docker(
         self,
@@ -103,7 +118,7 @@ class Sandbox:
             "--pids-limit",
             str(lim.pids),
             "--network",
-            "bridge" if phase == "install" else "none",
+            (self.net or "bridge") if phase == "install" else "none",
             "-v",
             f"{self.repo}:{SRC}:ro",
             "-v",
@@ -113,6 +128,13 @@ class Sandbox:
             "-w",
             WORK,
         ]
+        if self.probe:
+            a += ["-v", f"{self.probe.resolve()}:{PROBE}:ro"]
+        env = dict(env)
+        if phase == "install" and self.net:
+            url = f"http://{self.proxy_name}:{PORT}"
+            for k in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"]:
+                env[k] = url
         for k in sorted(env):
             a += ["-e", f"{k}={env[k]}"]
         a += [self.image_tag, "sh", "-c", f'cp -a {SRC}/. {WORK}/ && exec "$@"', "sh", *cmd]
@@ -139,6 +161,78 @@ class Sandbox:
             out.rmdir()
         return e
 
+    def start_network(self, hosts: list[str], stage: str = "env") -> tuple[bool, list[str]]:
+        """Internal network with no route out, plus a proxy that only lets `hosts` through."""
+        name = f"rr-{self.run_id}-net"
+        label = f"{LABEL}={self.run_id}"
+        e, _ = self.docker(stage, ["network", "create", "--internal", "--label", label, name], 60)
+        ids = [e.id]
+        if e.exit_code != 0:
+            return False, ids
+        self.net = name
+        self.net_dir.mkdir(parents=True, exist_ok=True)
+        self.net_dir.chmod(0o777)
+        script = self.net_dir / "proxy.py"
+        script.write_text(Path(proxy.__file__).read_text())
+        run = [
+            "run",
+            "-d",
+            "--name",
+            self.proxy_name,
+            "--label",
+            label,
+            "--user",
+            UID,
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--read-only",
+            "--memory",
+            "256m",
+            "--pids-limit",
+            "64",
+            "--network",
+            "bridge",
+            "-v",
+            f"{script.resolve()}:/proxy.py:ro",
+            "-v",
+            f"{self.net_dir.resolve()}:/out:rw",
+            PROXY_IMAGE,
+            "python",
+            "/proxy.py",
+            f"/out/{PROXY_LOG}",
+            str(PORT),
+            *sorted(hosts),
+        ]
+        e, _ = self.docker(stage, run, 600)
+        ids.append(e.id)
+        if e.exit_code != 0:
+            return False, ids
+        e, _ = self.docker(stage, ["network", "connect", name, self.proxy_name], 60)
+        ids.append(e.id)
+        if e.exit_code != 0:
+            return False, ids
+        deadline = time.monotonic() + READY_WAIT
+        while not (self.net_dir / "ready").exists():
+            if time.monotonic() > deadline:
+                return False, ids
+            time.sleep(0.2)
+        return True, ids
+
+    def stop_network(self, stage: str = "env") -> tuple[Evidence, list[dict[str, object]]]:
+        """Stops the proxy and records its request log. Returns the record and the requests."""
+        t0 = commands.now()
+        self.docker(stage, ["rm", "-f", self.proxy_name], 60)
+        eid = self.store.next_id()
+        log = self.net_dir / PROXY_LOG
+        reqs: list[dict[str, object]] = []
+        if log.is_file():
+            shutil.copy(log, self.store.artifact_dir(eid) / PROXY_LOG)
+            reqs = [json.loads(x) for x in log.read_text().splitlines() if x.strip()]
+        e = self.store.record(stage, t0, commands.now(), eid=eid, note="install network proxy log")
+        return e, reqs
+
     def cleanup(self, stage: str = "cleanup") -> None:
         ls = ["ps", "-aq", "--filter", f"label={LABEL}={self.run_id}"]
         e, out = self.docker(stage, ls, timeout=60)
@@ -146,6 +240,8 @@ class Sandbox:
         if ids:
             self.docker(stage, ["rm", "-f", *ids], timeout=120)
         self.docker(stage, ["volume", "rm", "-f", self.volume], timeout=120)
+        if self.net:
+            self.docker(stage, ["network", "rm", self.net], timeout=60)
 
 
 def timed_out(e: Evidence) -> bool:

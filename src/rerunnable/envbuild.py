@@ -1,6 +1,7 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from rerunnable.adapters.base import EnvPlan
+from rerunnable.adapters.base import EnvPlan, FindingDraft
 from rerunnable.evidence import Evidence, FileRef, Store
 from rerunnable.findings import Category, Finding, Inconclusive, Outcome, make
 from rerunnable.report import Environment
@@ -8,6 +9,9 @@ from rerunnable.sandbox import Sandbox, killed, timed_out
 
 STAGE = "env"
 SNAPSHOT = "env/snapshot.txt"
+MAX_LOG = 1024**2
+
+Diagnose = Callable[[str], list[FindingDraft]]
 
 
 @dataclass
@@ -15,6 +19,7 @@ class EnvResult:
     ok: bool
     outcome: Outcome
     environment: Environment | None = None
+    harness: bool = False
 
 
 def tail(store: Store, ref: FileRef | None, n: int = 20) -> str:
@@ -36,7 +41,45 @@ def limit_finding(e: Evidence, what: str, stage: str) -> Finding:
     )
 
 
-def build(sb: Sandbox, plan: EnvPlan) -> EnvResult:
+def log_text(store: Store, e: Evidence) -> str:
+    parts = []
+    for ref in [e.stdout, e.stderr]:
+        if ref:
+            data = (store.root / ref.path).read_bytes()[-MAX_LOG:]
+            parts.append(data.decode(errors="replace"))
+    return "\n".join(parts)
+
+
+def diagnosed(sb: Sandbox, e: Evidence, diagnose: Diagnose | None, stage: str) -> list[Finding]:
+    if diagnose is None:
+        return []
+    drafts = diagnose(log_text(sb.store, e))
+    return [
+        make(d.category, d.title, d.detail, [e.id], stage=stage, severity=d.severity, hint=d.hint)
+        for d in drafts
+    ]
+
+
+def network_findings(e: Evidence, reqs: list[dict[str, object]]) -> list[Finding]:
+    hosts = sorted({str(r["host"]) for r in reqs if not r.get("allowed")})
+    if not hosts:
+        return []
+    return [
+        make(
+            Category.RUNTIME_NETWORK_ACCESS,
+            "Install tried to reach hosts outside the package index",
+            f"Blocked during install: {', '.join(hosts)}. Install steps should only fetch "
+            "packages.",
+            [e.id],
+            stage=STAGE,
+            hint="Ship needed files with the repo or document the download as a separate step.",
+        )
+    ]
+
+
+def build(
+    sb: Sandbox, plan: EnvPlan, hosts: list[str] | None = None, diagnose: Diagnose | None = None
+) -> EnvResult:
     out = Outcome()
     img, ids = sb.ensure_image(plan.image)
     if img is None:
@@ -45,7 +88,24 @@ def build(sb: Sandbox, plan: EnvPlan) -> EnvResult:
         )
         return EnvResult(False, out)
     sb.create_volume()
+    if hosts is None:
+        return install(sb, plan, img, out, diagnose)
+    ok, ids = sb.start_network(hosts)
+    if not ok:
+        sb.stop_network()
+        why = "could not start the install proxy"
+        out.inconclusive.append(Inconclusive(item="environment", reason=why, evidence=ids))
+        return EnvResult(False, out)
+    try:
+        return install(sb, plan, img, out, diagnose)
+    finally:
+        e, reqs = sb.stop_network()
+        out.findings += network_findings(e, reqs)
 
+
+def install(
+    sb: Sandbox, plan: EnvPlan, img: str, out: Outcome, diagnose: Diagnose | None
+) -> EnvResult:
     harness: list[str] = []
     for step in plan.steps:
         if step.unless:
@@ -79,6 +139,7 @@ def build(sb: Sandbox, plan: EnvPlan) -> EnvResult:
                     hint="Check that every dependency exists and installs on a clean machine.",
                 )
             )
+            out.findings += diagnosed(sb, e, diagnose, STAGE)
             out.checks.append("install")
             return EnvResult(False, out)
         if step.harness:
@@ -110,4 +171,4 @@ def build(sb: Sandbox, plan: EnvPlan) -> EnvResult:
             packages=len([x for x in text.splitlines() if x.strip()]),
             snapshot=SNAPSHOT,
         )
-    return EnvResult(True, out, env)
+    return EnvResult(True, out, env, harness=bool(harness))
