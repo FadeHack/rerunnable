@@ -145,6 +145,7 @@ def detect(root: Path) -> Detection | None:
             "test_extras": [e for e in extras if e in {"test", "tests", "testing", "dev"}],
             "test_groups": [g for g in groups if g in {"test", "tests", "testing", "dev"}],
             "tests": tests,
+            "scripts": sorted(project.get("scripts", {})),
             "pyproject_error": pp_err,
         },
     )
