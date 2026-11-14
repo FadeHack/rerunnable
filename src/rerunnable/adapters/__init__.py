@@ -9,13 +9,22 @@ def register(a: Adapter) -> None:
     REGISTRY[a.info.name] = a
 
 
+def adapters() -> dict[str, Adapter]:
+    if not REGISTRY:
+        from rerunnable.adapters.python import PythonAdapter
+
+        register(PythonAdapter())
+    return REGISTRY
+
+
 def select(repo: Path, name: str | None = None) -> tuple[Adapter, Detection] | None:
+    reg = adapters()
     if name is not None:
-        if name not in REGISTRY:
-            raise KeyError(f"unknown adapter {name!r}, known: {', '.join(sorted(REGISTRY))}")
-        cands = [REGISTRY[name]]
+        if name not in reg:
+            raise KeyError(f"unknown adapter {name!r}, known: {', '.join(sorted(reg))}")
+        cands = [reg[name]]
     else:
-        cands = [REGISTRY[k] for k in sorted(REGISTRY)]
+        cands = [reg[k] for k in sorted(reg)]
     for a in cands:
         det = a.detect(repo)
         if det is not None:
