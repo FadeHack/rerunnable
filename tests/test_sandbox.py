@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
+from rerunnable import sandbox
 from rerunnable.adapters.base import Image
 from rerunnable.evidence import Store
-from rerunnable.sandbox import Limits, Sandbox, timed_out
+from rerunnable.sandbox import OUTPUTS, Limits, Sandbox, read_outputs, timed_out
 
 BUSYBOX = "busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"
 IMG = Image(
@@ -146,3 +147,50 @@ def test_install_network_only_through_proxy(live: Sandbox) -> None:
         ev, reqs = live.stop_network()
     assert [(r["host"], r["allowed"]) for r in reqs] == [("example.com", False)]
     assert ev.artifacts
+
+
+def test_capture_script(tmp_path: Path) -> None:
+    sb = box(tmp_path)
+    sb.image_tag = "img"
+    a = sb.argv("exec", "n", tmp_path, {}, ["python", "a.py"], capture=["**/__pycache__/**"])
+    script = a[a.index("-c") + 1]
+    assert "-newer" in script
+    assert "! -path '*/__pycache__/*'" in script
+    assert "! -path './.git/*'" in script
+    assert a[-2:] == ["python", "a.py"]
+    plain = sb.argv("exec", "n", tmp_path, {}, ["true"])
+    assert "-newer" not in " ".join(plain)
+
+
+def test_read_outputs(tmp_path: Path) -> None:
+    (tmp_path / OUTPUTS).write_text("ab\t3\tres/a.csv\ncd\t9\tb.txt\n")
+    (tmp_path / "files" / "res").mkdir(parents=True)
+    (tmp_path / "files" / "res" / "a.csv").write_text("1,2")
+    got = read_outputs(tmp_path)
+    assert [(o.path, o.sha256, o.size, o.copied) for o in got] == [
+        ("b.txt", "cd", 9, False),
+        ("res/a.csv", "ab", 3, True),
+    ]
+    assert read_outputs(tmp_path / "none") == []
+
+
+@pytest.mark.docker
+def test_capture_outputs(live: Sandbox, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sandbox, "MAX_FILE", 100)
+    script = (
+        "mkdir -p res __pycache__ && echo 1,2 > res/a.csv && echo changed > data.txt"
+        " && echo hello > same.txt && cp same.txt same2.txt && echo hello > data2.txt"
+        " && echo x > __pycache__/m.pyc && head -c 500 /dev/zero > big.bin"
+        " && cat data.txt && exit 3"
+    )
+    (live.repo / "same.txt").write_text("hello\n")
+    e = live.run("exec", ["sh", "-c", script], {}, "test", capture=["**/__pycache__/**"])
+    assert e.exit_code == 3
+    assert out(live, e.id) == "changed\n"
+    got = {o.path: o for o in read_outputs(live.store.artifact_dir(e.id))}
+    assert sorted(got) == ["big.bin", "data.txt", "data2.txt", "res/a.csv", "same2.txt"]
+    assert got["big.bin"].size == 500 and not got["big.bin"].copied
+    assert got["res/a.csv"].copied
+    assert len(got["data.txt"].sha256) == 64
+    arts = [a.path for a in live.store.records[-1].artifacts]
+    assert f"artifacts/{e.id}/files/res/a.csv" in arts

@@ -1,10 +1,13 @@
 import hashlib
 import json
+import shlex
 import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
 
 from rerunnable import commands, proxy
 from rerunnable.adapters.base import ENV, OUT, PROBE, SRC, WORK, Image
@@ -22,6 +25,82 @@ PROXY_IMAGE = (
 )
 PROXY_LOG = "requests.jsonl"
 READY_WAIT = 30
+OUTPUTS = "outputs.tsv"
+FILES = "files"
+MAX_FILE = 20 * 1024**2
+MAX_TOTAL = 200 * 1024**2
+MARK = "/tmp/.rr-mark"
+ALWAYS_NOISE = ["./.git/*"]
+
+# Runs the command, then lists files under WORK it created or changed (sha256, size, path)
+# and copies them to OUT while they fit the caps. Keeps the command's exit code. The marker
+# is backdated because mtimes can be coarse; files equal to their /src copy are dropped.
+CAPTURE = """\
+cp -a {src}/. {work}/ || exit $?
+touch -d "@$(($(date +%s) - 2))" {mark}
+"$@"
+rc=$?
+cd {work} || exit $rc
+total=0
+find . -type f -newer {mark} {skip} | sort | while IFS= read -r f; do
+  p=${{f#./}}
+  if [ -f "{src}/$p" ] && cmp -s "$p" "{src}/$p"; then continue; fi
+  size=$(($(wc -c < "$p")))
+  sum=$(sha256sum "$p" | cut -d' ' -f1)
+  printf '%s\\t%s\\t%s\\n' "$sum" "$size" "$p" >> {out}/{outputs}
+  if [ "$size" -le {max_file} ] && [ $((total + size)) -le {max_total} ]; then
+    dst="{out}/{files}/$p"
+    mkdir -p "$(dirname "$dst")" && cp "$p" "$dst" && total=$((total + size))
+  fi
+done
+exit $rc
+"""
+
+
+class Output(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    path: str
+    sha256: str
+    size: int
+    copied: bool
+
+
+def find_glob(g: str) -> str:
+    """A noise glob as a find -path pattern, where * also matches /."""
+    g = g.replace("**", "*")
+    return g if g.startswith(("./", "*")) else "./" + g
+
+
+def capture_script(noise: list[str]) -> str:
+    pats = ALWAYS_NOISE + [find_glob(g) for g in noise]
+    skip = " ".join(f"! -path {shlex.quote(x)}" for x in pats)
+    return CAPTURE.format(
+        src=SRC,
+        work=WORK,
+        out=OUT,
+        mark=MARK,
+        skip=skip,
+        outputs=OUTPUTS,
+        files=FILES,
+        max_file=MAX_FILE,
+        max_total=MAX_TOTAL,
+    )
+
+
+def read_outputs(adir: Path) -> list[Output]:
+    p = adir / OUTPUTS
+    if not p.is_file():
+        return []
+    out = []
+    for line in p.read_text().splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) != 3 or not parts[1].isdigit():
+            continue
+        sha, size, path = parts
+        copied = (adir / FILES / path).is_file()
+        out.append(Output(path=path, sha256=sha, size=int(size), copied=copied))
+    return sorted(out, key=lambda o: o.path)
 
 
 @dataclass(frozen=True)
@@ -93,7 +172,13 @@ class Sandbox:
         return e
 
     def argv(
-        self, phase: Phase, name: str, out: Path, env: dict[str, str], cmd: list[str]
+        self,
+        phase: Phase,
+        name: str,
+        out: Path,
+        env: dict[str, str],
+        cmd: list[str],
+        capture: list[str] | None = None,
     ) -> list[str]:
         lim = self.limits
         a = [
@@ -137,7 +222,10 @@ class Sandbox:
                 env[k] = url
         for k in sorted(env):
             a += ["-e", f"{k}={env[k]}"]
-        a += [self.image_tag, "sh", "-c", f'cp -a {SRC}/. {WORK}/ && exec "$@"', "sh", *cmd]
+        script = f'cp -a {SRC}/. {WORK}/ && exec "$@"'
+        if capture is not None:
+            script = capture_script(capture)
+        a += [self.image_tag, "sh", "-c", script, "sh", *cmd]
         return a
 
     def run(
@@ -147,13 +235,15 @@ class Sandbox:
         env: dict[str, str],
         stage: str,
         timeout: float | None = None,
+        capture: list[str] | None = None,
     ) -> Evidence:
+        """Runs `cmd` in a fresh container. With `capture` (noise globs), records its outputs."""
         eid = self.store.next_id()
         out = self.store.artifact_dir(eid)
         out.chmod(0o777)
         name = f"rr-{self.run_id}-{eid}"
         limit = timeout or self.limits.timeout
-        args = self.argv(phase, name, out, env, cmd)
+        args = self.argv(phase, name, out, env, cmd, capture)
         e, _ = self.docker(stage, args, timeout=limit, eid=eid)
         if timed_out(e):
             self.docker(stage, ["kill", name], timeout=60)
