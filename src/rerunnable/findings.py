@@ -1,4 +1,5 @@
 import hashlib
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal
 
@@ -94,6 +95,18 @@ class Inconclusive(BaseModel):
     item: str
     reason: str
     evidence: list[str] = []
+
+
+@dataclass
+class Outcome:
+    findings: list[Finding] = field(default_factory=list)
+    inconclusive: list[Inconclusive] = field(default_factory=list)
+    checks: list[str] = field(default_factory=list)
+
+    def extend(self, other: "Outcome") -> None:
+        self.findings += other.findings
+        self.inconclusive += other.inconclusive
+        self.checks += other.checks
 
 
 def make(

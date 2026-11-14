@@ -1,25 +1,13 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from rerunnable.adapters.base import EnvPlan
 from rerunnable.evidence import Evidence, FileRef, Store
-from rerunnable.findings import Category, Finding, Inconclusive, make
+from rerunnable.findings import Category, Finding, Inconclusive, Outcome, make
 from rerunnable.report import Environment
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
 STAGE = "env"
 SNAPSHOT = "env/snapshot.txt"
-
-
-@dataclass
-class Outcome:
-    findings: list[Finding] = field(default_factory=list)
-    inconclusive: list[Inconclusive] = field(default_factory=list)
-    checks: list[str] = field(default_factory=list)
-
-    def extend(self, other: "Outcome") -> None:
-        self.findings += other.findings
-        self.inconclusive += other.inconclusive
-        self.checks += other.checks
 
 
 @dataclass
