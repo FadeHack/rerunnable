@@ -18,6 +18,12 @@ uv run pytest
 
 CI runs the same checks on every push.
 
+After changing a report model, regenerate the schema:
+
+```
+uv run python -m rerunnable.report > schemas/report.schema.json
+```
+
 ## Rules
 
 - Tests come first for anything that produces a verdict. A finding is not added until a test proves the auditor catches it.

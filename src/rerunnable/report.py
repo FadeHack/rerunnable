@@ -1,0 +1,111 @@
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
+
+from rerunnable.evidence import Evidence
+from rerunnable.findings import RANK, Finding, Inconclusive, Verdict, verdict
+
+SCHEMA_VERSION = "0.1"
+FILE = "report.json"
+CHECKS = ["dependencies", "determinism", "install", "tests"]
+
+
+class MissingEvidence(Exception):
+    pass
+
+
+class RunMeta(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tool_version: str
+    run_id: str
+    started: datetime
+    ended: datetime
+    host_os: str
+    host_arch: str
+    docker_version: str | None = None
+    target: str
+    ref: str | None = None
+    commit: str | None = None
+    tree_sha256: str | None = None
+    adapter: str | None = None
+    language_version: str | None = None
+    llm: str = "disabled"
+    config: dict[str, Any] = {}
+
+
+class Environment(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    image: str
+    env_id: str
+    packages: int
+    snapshot: str
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str = SCHEMA_VERSION
+    run: RunMeta
+    verdict: Verdict
+    verdict_after_repair: Verdict | None = None
+    checks_run: list[str]
+    checks_not_run: list[str]
+    findings: list[Finding]
+    inconclusive: list[Inconclusive]
+    environment: Environment | None = None
+    evidence: list[Evidence]
+    summary: str | None = None
+
+
+def build(
+    meta: RunMeta,
+    findings: list[Finding],
+    inconclusive: list[Inconclusive],
+    evidence: list[Evidence],
+    *,
+    checks_run: list[str],
+    environment: Environment | None = None,
+) -> Report:
+    known = {e.id for e in evidence}
+    refs = [(f.id, f.evidence) for f in findings]
+    refs += [(i.item, i.evidence) for i in inconclusive]
+    for owner, ids in refs:
+        missing = sorted(set(ids) - known)
+        if missing:
+            raise MissingEvidence(f"{owner} references unknown evidence {', '.join(missing)}")
+    fs = sorted(findings, key=lambda f: (RANK[f.severity], f.category, f.id))
+    ran = sorted(set(checks_run))
+    return Report(
+        run=meta,
+        verdict=verdict(fs, inconclusive),
+        checks_run=ran,
+        checks_not_run=[c for c in CHECKS if c not in ran],
+        findings=fs,
+        inconclusive=inconclusive,
+        environment=environment,
+        evidence=evidence,
+    )
+
+
+def write(report: Report, root: Path) -> Path:
+    data = json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True)
+    p = root / FILE
+    p.write_text(data + "\n")
+    return p
+
+
+def load_report(root: Path) -> Report:
+    return Report.model_validate_json((root / FILE).read_text())
+
+
+def schema() -> dict[str, Any]:
+    return Report.model_json_schema()
+
+
+if __name__ == "__main__":
+    print(json.dumps(schema(), indent=2, sort_keys=True))
