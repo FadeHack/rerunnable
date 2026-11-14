@@ -1,0 +1,75 @@
+{
+  "checks_not_run": [
+    "dependencies",
+    "determinism",
+    "install",
+    "tests"
+  ],
+  "checks_run": [],
+  "discovery": {
+    "generic": {
+      "ci": [],
+      "dockerfile": [],
+      "makefile": [],
+      "readme": [
+        "README.md"
+      ]
+    }
+  },
+  "evidence": [
+    {
+      "cmd": [
+        "docker",
+        "version"
+      ],
+      "exit_code": 0,
+      "id": "e0001",
+      "stage": "meta"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0002",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0003",
+      "stage": "discovery"
+    }
+  ],
+  "findings": [
+    {
+      "category": "unsupported_layout",
+      "evidence": [
+        "e0003"
+      ],
+      "id": "f-d91865ccaf",
+      "severity": "info",
+      "stage": "discovery",
+      "title": "No supported project layout"
+    }
+  ],
+  "inconclusive": [
+    {
+      "evidence": [
+        "e0003"
+      ],
+      "item": "audit",
+      "reason": "out of scope"
+    }
+  ],
+  "packages": null,
+  "run": {
+    "adapter": null,
+    "language_version": null,
+    "languages": {
+      "R": 1
+    },
+    "license": null,
+    "tree_sha256": "761b9dd369df650f250178b4aecfbcf5eb0d83c9bce829577b03a8c220ab1825"
+  },
+  "tests": null,
+  "verdict": "INCONCLUSIVE"
+}

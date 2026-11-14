@@ -1,0 +1,15 @@
+[project]
+name = "install-fails-fixture"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["rerunnable-fixture-missing-package==1.0"]
+
+[project.optional-dependencies]
+test = ["pytest==9.2.0"]
+
+[build-system]
+requires = ["uv_build==0.13.5"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "clean_fixture"

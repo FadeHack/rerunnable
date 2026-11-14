@@ -1,0 +1,179 @@
+{
+  "checks_not_run": [
+    "dependencies",
+    "determinism"
+  ],
+  "checks_run": [
+    "install",
+    "tests"
+  ],
+  "discovery": {
+    "found": {
+      "conda": [],
+      "lock": [],
+      "manifest": [
+        "pyproject.toml"
+      ],
+      "requirements": [],
+      "test_config": []
+    },
+    "generic": {
+      "ci": [],
+      "dockerfile": [],
+      "makefile": [],
+      "readme": [
+        "README.md"
+      ]
+    },
+    "missing": [
+      "lock file"
+    ]
+  },
+  "evidence": [
+    {
+      "cmd": [
+        "docker",
+        "version"
+      ],
+      "exit_code": 0,
+      "id": "e0001",
+      "stage": "meta"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0002",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0003",
+      "stage": "discovery"
+    },
+    {
+      "cmd": [
+        "docker",
+        "build"
+      ],
+      "exit_code": 0,
+      "id": "e0004",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "image"
+      ],
+      "exit_code": 0,
+      "id": "e0005",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0006",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0007",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0008",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0009",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0010",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 1,
+      "id": "e0011",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "ps"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0013",
+      "stage": "cleanup"
+    }
+  ],
+  "findings": [
+    {
+      "category": "tests_fail_as_is",
+      "evidence": [
+        "e0011"
+      ],
+      "id": "f-de2c1fc2e7",
+      "severity": "critical",
+      "stage": "test",
+      "title": "1 of 2 tests fail as published"
+    }
+  ],
+  "inconclusive": [],
+  "packages": 6,
+  "run": {
+    "adapter": "python",
+    "language_version": "3.13",
+    "languages": {
+      "Python": 2
+    },
+    "license": null,
+    "tree_sha256": "28fa3fd8a5d7ce49b919922b92942f3db45c4d470ce032592155e5566e75a7f0"
+  },
+  "tests": {
+    "errors": 0,
+    "failed": 1,
+    "failures": [
+      "tests.test_mean::test_mean_wrong"
+    ],
+    "passed": 1,
+    "skipped": 0,
+    "total": 2
+  },
+  "verdict": "FAIL"
+}

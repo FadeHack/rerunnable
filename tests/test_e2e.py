@@ -1,0 +1,69 @@
+"""Full pipeline on fixture repos. Set RERUNNABLE_UPDATE_GOLDEN=1 to rewrite golden files."""
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from rerunnable.findings import Category, Verdict
+from rerunnable.pipeline import audit
+
+ROOT = Path(__file__).parent.parent
+FIXTURES = ROOT / "fixtures"
+GOLDEN = Path(__file__).parent / "golden"
+
+CASES = {
+    "clean": (Verdict.PASS, []),
+    "tests-fail": (Verdict.FAIL, [Category.TESTS_FAIL_AS_IS]),
+    "install-fails": (Verdict.FAIL, [Category.INSTALL_FAILED]),
+    "not-python": (Verdict.INCONCLUSIVE, [Category.UNSUPPORTED_LAYOUT]),
+}
+
+
+def stable(r: dict[str, Any]) -> dict[str, Any]:
+    run = r["run"]
+    return {
+        "verdict": r["verdict"],
+        "checks_run": r["checks_run"],
+        "checks_not_run": r["checks_not_run"],
+        "run": {
+            k: run[k]
+            for k in ["adapter", "language_version", "tree_sha256", "license", "languages"]
+        },
+        "findings": [
+            {k: f[k] for k in ["id", "category", "severity", "title", "evidence", "stage"]}
+            for f in r["findings"]
+        ],
+        "inconclusive": r["inconclusive"],
+        "tests": r["tests"],
+        "discovery": r["discovery"],
+        "packages": (r["environment"] or {}).get("packages"),
+        "evidence": [
+            {
+                "id": e["id"],
+                "stage": e["stage"],
+                "exit_code": e["exit_code"],
+                "cmd": (e["command"] or [])[:2],
+            }
+            for e in r["evidence"]
+        ],
+    }
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("name", sorted(CASES))
+def test_fixture(name: str, tmp_path: Path) -> None:
+    want, cats = CASES[name]
+    report, root = audit(str(FIXTURES / name), tmp_path)
+    assert report.verdict == want
+    assert [f.category for f in report.findings] == cats
+    assert all(f.evidence for f in report.findings)
+
+    got = stable(json.loads((root / "report.json").read_text()))
+    golden = GOLDEN / f"{name}.json"
+    if os.environ.get("RERUNNABLE_UPDATE_GOLDEN"):
+        golden.parent.mkdir(exist_ok=True)
+        golden.write_text(json.dumps(got, indent=2, sort_keys=True) + "\n")
+    assert got == json.loads(golden.read_text())
