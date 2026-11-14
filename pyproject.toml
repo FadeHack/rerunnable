@@ -17,6 +17,7 @@ classifiers = [
     "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = [
+    "packaging>=26.3",
     "pydantic>=2.14.3",
     "typer>=0.29.1",
 ]
