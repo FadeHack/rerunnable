@@ -1,0 +1,207 @@
+{
+  "checks_not_run": [
+    "dependencies",
+    "determinism",
+    "tests"
+  ],
+  "checks_run": [
+    "install"
+  ],
+  "dependencies": [],
+  "discovery": {
+    "found": {
+      "conda": [],
+      "lock": [],
+      "manifest": [
+        "pyproject.toml",
+        "setup.py"
+      ],
+      "requirements": [],
+      "test_config": []
+    },
+    "generic": {
+      "ci": [],
+      "dockerfile": [],
+      "makefile": [],
+      "readme": [
+        "README.md"
+      ]
+    },
+    "missing": [
+      "lock file"
+    ]
+  },
+  "evidence": [
+    {
+      "cmd": [
+        "docker",
+        "version"
+      ],
+      "exit_code": 0,
+      "id": "e0001",
+      "stage": "meta"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0002",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0003",
+      "stage": "discovery"
+    },
+    {
+      "cmd": [
+        "docker",
+        "build"
+      ],
+      "exit_code": 0,
+      "id": "e0004",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "image"
+      ],
+      "exit_code": 0,
+      "id": "e0005",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0006",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0007",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0008",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0009",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0010",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 1,
+      "id": "e0011",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0013",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "ps"
+      ],
+      "exit_code": 0,
+      "id": "e0014",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0015",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0016",
+      "stage": "cleanup"
+    }
+  ],
+  "findings": [
+    {
+      "category": "install_failed",
+      "evidence": [
+        "e0011"
+      ],
+      "id": "f-ec49cf8656",
+      "severity": "critical",
+      "stage": "env",
+      "title": "Install step 'install project' failed"
+    },
+    {
+      "category": "system_library_missing",
+      "evidence": [
+        "e0011"
+      ],
+      "id": "f-be1dcad317",
+      "severity": "critical",
+      "stage": "env",
+      "title": "Missing system header: yaml.h"
+    }
+  ],
+  "inconclusive": [],
+  "packages": null,
+  "run": {
+    "adapter": "python",
+    "language_version": "3.13",
+    "languages": {
+      "C": 1,
+      "Python": 3
+    },
+    "license": null,
+    "tree_sha256": "a0b591a08e218efd539264c65bc1e6691113a569587fe8a7488a54b8393a6011"
+  },
+  "tests": null,
+  "verdict": "FAIL"
+}

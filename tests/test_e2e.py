@@ -19,6 +19,28 @@ CASES = {
     "tests-fail": (Verdict.FAIL, [Category.TESTS_FAIL_AS_IS]),
     "install-fails": (Verdict.FAIL, [Category.INSTALL_FAILED]),
     "not-python": (Verdict.INCONCLUSIVE, [Category.UNSUPPORTED_LAYOUT]),
+    "deps-clean": (Verdict.PASS, []),
+    "deps-undeclared": (Verdict.PASS_WITH_WARNINGS, [Category.UNDECLARED_DEPENDENCY]),
+    "deps-missing": (Verdict.FAIL, [Category.TESTS_FAIL_AS_IS, Category.UNDECLARED_DEPENDENCY]),
+    "deps-unused": (Verdict.PASS_WITH_WARNINGS, [Category.UNUSED_DECLARED_DEPENDENCY]),
+    "deps-unpinned": (
+        Verdict.FAIL,
+        [Category.TESTS_FAIL_AS_IS, Category.UNPINNED_OR_LOOSE_DEPENDENCY],
+    ),
+    "deps-conflict": (
+        Verdict.PASS_WITH_WARNINGS,
+        [Category.CONFLICTING_DEPENDENCY_CONSTRAINTS],
+    ),
+    "py-syntax": (
+        Verdict.PASS_WITH_WARNINGS,
+        [Category.PYTHON_VERSION_UNSPECIFIED_OR_INCOMPATIBLE],
+    ),
+    "optional-default": (
+        Verdict.FAIL,
+        [Category.TESTS_FAIL_AS_IS, Category.INSTALL_NEEDS_UNSTATED_STEPS],
+    ),
+    "syslib": (Verdict.FAIL, [Category.INSTALL_FAILED, Category.SYSTEM_LIBRARY_MISSING]),
+    "install-network": (Verdict.PASS_WITH_WARNINGS, [Category.RUNTIME_NETWORK_ACCESS]),
 }
 
 
@@ -38,6 +60,9 @@ def stable(r: dict[str, Any]) -> dict[str, Any]:
         ],
         "inconclusive": r["inconclusive"],
         "tests": r["tests"],
+        "dependencies": [
+            {k: v for k, v in row.items() if k != "installed"} for row in r["dependencies"] or []
+        ],
         "discovery": r["discovery"],
         "packages": (r["environment"] or {}).get("packages"),
         "evidence": [

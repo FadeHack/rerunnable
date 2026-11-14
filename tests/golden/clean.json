@@ -1,11 +1,37 @@
 {
   "checks_not_run": [
-    "dependencies",
     "determinism"
   ],
   "checks_run": [
+    "dependencies",
     "install",
     "tests"
+  ],
+  "dependencies": [
+    {
+      "declared": [
+        "pyproject.toml: ==9.2.0"
+      ],
+      "name": "pytest",
+      "runtime": true,
+      "scopes": [
+        "optional"
+      ],
+      "static": false,
+      "status": "ok"
+    },
+    {
+      "declared": [
+        "pyproject.toml: ==0.13.5"
+      ],
+      "name": "uv-build",
+      "runtime": false,
+      "scopes": [
+        "dev"
+      ],
+      "static": false,
+      "status": "ok"
+    }
   ],
   "discovery": {
     "found": {
@@ -81,7 +107,7 @@
     {
       "cmd": [
         "docker",
-        "run"
+        "network"
       ],
       "exit_code": 0,
       "id": "e0007",
@@ -99,7 +125,7 @@
     {
       "cmd": [
         "docker",
-        "run"
+        "network"
       ],
       "exit_code": 0,
       "id": "e0009",
@@ -121,6 +147,57 @@
       ],
       "exit_code": 0,
       "id": "e0011",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0013",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0014",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0015",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0016",
+      "stage": "deps"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0017",
       "stage": "test"
     },
     {
@@ -129,7 +206,7 @@
         "ps"
       ],
       "exit_code": 0,
-      "id": "e0012",
+      "id": "e0018",
       "stage": "cleanup"
     },
     {
@@ -138,7 +215,16 @@
         "volume"
       ],
       "exit_code": 0,
-      "id": "e0013",
+      "id": "e0019",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0020",
       "stage": "cleanup"
     }
   ],

@@ -7,6 +7,7 @@
   "checks_run": [
     "install"
   ],
+  "dependencies": [],
   "discovery": {
     "found": {
       "conda": [],
@@ -81,7 +82,7 @@
     {
       "cmd": [
         "docker",
-        "run"
+        "network"
       ],
       "exit_code": 0,
       "id": "e0007",
@@ -92,8 +93,50 @@
         "docker",
         "run"
       ],
-      "exit_code": 1,
+      "exit_code": 0,
       "id": "e0008",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0009",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0010",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 1,
+      "id": "e0011",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0013",
       "stage": "env"
     },
     {
@@ -102,7 +145,7 @@
         "ps"
       ],
       "exit_code": 0,
-      "id": "e0009",
+      "id": "e0014",
       "stage": "cleanup"
     },
     {
@@ -111,7 +154,16 @@
         "volume"
       ],
       "exit_code": 0,
-      "id": "e0010",
+      "id": "e0015",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0016",
       "stage": "cleanup"
     }
   ],
@@ -119,9 +171,9 @@
     {
       "category": "install_failed",
       "evidence": [
-        "e0008"
+        "e0011"
       ],
-      "id": "f-fb2c33e831",
+      "id": "f-ec49cf8656",
       "severity": "critical",
       "stage": "env",
       "title": "Install step 'install project' failed"

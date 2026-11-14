@@ -6,10 +6,11 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from rerunnable.adapters.base import TestSummary
+from rerunnable.deps import DepRow
 from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Finding, Inconclusive, Verdict, verdict
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
 FILE = "report.json"
 CHECKS = ["dependencies", "determinism", "install", "tests"]
 
@@ -65,6 +66,7 @@ class Report(BaseModel):
     environment: Environment | None = None
     discovery: dict[str, Any] | None = None
     tests: TestSummary | None = None
+    dependencies: list[DepRow] | None = None
     evidence: list[Evidence]
     summary: str | None = None
 
@@ -79,6 +81,7 @@ def build(
     environment: Environment | None = None,
     discovery: dict[str, Any] | None = None,
     tests: TestSummary | None = None,
+    dependencies: list[DepRow] | None = None,
 ) -> Report:
     known = {e.id for e in evidence}
     refs = [(f.id, f.evidence) for f in findings]
@@ -99,6 +102,7 @@ def build(
         environment=environment,
         discovery=discovery,
         tests=tests,
+        dependencies=dependencies,
         evidence=evidence,
     )
 

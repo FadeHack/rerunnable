@@ -64,7 +64,7 @@ def test_write_is_deterministic(tmp_path: Path) -> None:
     first = (tmp_path / "report.json").read_bytes()
     write(load_report(tmp_path), tmp_path)
     assert (tmp_path / "report.json").read_bytes() == first
-    assert json.loads(first)["schema_version"] == "0.1"
+    assert json.loads(first)["schema_version"] == "0.2"
     assert [x["category"] for x in json.loads(first)["findings"]] == [
         "install_failed",
         "tests_not_found",

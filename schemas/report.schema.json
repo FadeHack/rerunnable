@@ -26,6 +26,72 @@
       "title": "Category",
       "type": "string"
     },
+    "DepRow": {
+      "additionalProperties": false,
+      "properties": {
+        "declared": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Declared",
+          "type": "array"
+        },
+        "installed": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Installed"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "runtime": {
+          "title": "Runtime",
+          "type": "boolean"
+        },
+        "scopes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scopes",
+          "type": "array"
+        },
+        "static": {
+          "title": "Static",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "undeclared",
+            "missing",
+            "optional",
+            "unused",
+            "not_installed",
+            "guarded"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "declared",
+        "scopes",
+        "installed",
+        "static",
+        "runtime",
+        "status"
+      ],
+      "title": "DepRow",
+      "type": "object"
+    },
     "Environment": {
       "additionalProperties": false,
       "properties": {
@@ -607,6 +673,21 @@
       "title": "Checks Run",
       "type": "array"
     },
+    "dependencies": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/DepRow"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dependencies"
+    },
     "discovery": {
       "anyOf": [
         {
@@ -656,7 +737,7 @@
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.1",
+      "default": "0.2",
       "title": "Schema Version",
       "type": "string"
     },

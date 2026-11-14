@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from rerunnable import __version__, commands
+from rerunnable import deps as dep_rules
+from rerunnable.adapters.base import Adapter, Detection, ProbePlan
 from rerunnable.discovery import discover
 from rerunnable.envbuild import build as build_env
 from rerunnable.evidence import Store
@@ -19,6 +21,7 @@ from rerunnable.runner import run_tests
 from rerunnable.sandbox import Limits, Sandbox
 
 Progress = Callable[[str, str], None]
+SCAN_TIMEOUT = 300
 
 
 @dataclass(frozen=True)
@@ -148,12 +151,15 @@ def stages(
         )
     on("discovery", f"{d.adapter.info.language} {det.language_version}")
 
+    ad = d.adapter
     sb = Sandbox(store, run_id, it.path, opts.limits)
+    probe = ad.probe_plan(det, ad.test_plan(det))
+    sb.probe = write_probe(store.root / "probe", probe)
     extra: dict[str, Any] = {"discovery": disc}
     try:
         on("env", "building environment")
-        plan = d.adapter.env_plan(det)
-        env = build_env(sb, plan)
+        plan = ad.env_plan(det)
+        env = build_env(sb, plan, hosts=ad.allow_hosts(det, it.path), diagnose=ad.diagnose)
         out.extend(env.outcome)
         extra["environment"] = env.environment
         if not env.ok:
@@ -161,12 +167,67 @@ def stages(
             return extra
         on("env", f"{env.environment.packages if env.environment else '?'} packages")
 
+        on("deps", "scanning imports")
+        scan = sb.run("exec", probe.scan, plan.env, dep_rules.STAGE, timeout=SCAN_TIMEOUT)
+
         on("test", "running tests")
-        tr = run_tests(sb, d.adapter, det, plan.env, d.evidence)
+        tr = run_tests(sb, ad, det, plan.env, d.evidence, argv=probe.trace)
         out.extend(tr.outcome)
         extra["tests"] = tr.summary
         s = tr.summary
         on("test", f"{s.passed}/{s.total} passed" if s else "no results")
+
+        arts = store.root / "artifacts"
+        trace = None
+        if tr.eid and probe.trace_result:
+            trace = arts / tr.eid / probe.trace_result
+        scan_path = arts / scan.id / probe.scan_result
+        rows = dependencies(ad, det, it.path, scan_path, trace, d.evidence, env.harness, out)
+        if rows is not None:
+            extra["dependencies"] = rows
+            on("deps", f"{len(rows)} packages compared")
     finally:
         sb.cleanup()
     return extra
+
+
+def write_probe(root: Path, probe: ProbePlan) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    for name, text in probe.files.items():
+        (root / name).write_text(text)
+    return root
+
+
+def dependencies(
+    ad: Adapter,
+    det: Detection,
+    repo: Path,
+    scan: Path,
+    trace: Path | None,
+    discovery_eid: str,
+    harness: bool,
+    out: Outcome,
+) -> list[dep_rules.DepRow] | None:
+    """Compares declared, imported and loaded packages. Drops discovery findings it refines."""
+    scan_eid = scan.parent.name
+    if not scan.is_file():
+        why = "the import scan did not produce results"
+        out.inconclusive.append(Inconclusive(item="dependencies", reason=why, evidence=[scan_eid]))
+        return None
+    traced = trace if trace and trace.is_file() else None
+    try:
+        sets = ad.dep_sets(det, repo, scan, traced, harness)
+    except Exception as ex:  # noqa: BLE001
+        why = f"could not read the import scan: {ex}"
+        out.inconclusive.append(Inconclusive(item="dependencies", reason=why, evidence=[scan_eid]))
+        return None
+    ids = [scan_eid]
+    if traced:
+        ids.append(traced.parent.name)
+    ids.append(discovery_eid)
+    r = dep_rules.audit(sets, ids)
+    if r.replaced:
+        keep = [f for f in out.findings if f.stage != "discovery" or f.category not in r.replaced]
+        out.findings[:] = keep
+    out.extend(r.outcome)
+    return r.rows
