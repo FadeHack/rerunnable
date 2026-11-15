@@ -223,16 +223,16 @@
     {
       "cmd": [
         "docker",
-        "ps"
+        "run"
       ],
       "exit_code": 0,
       "id": "e0018",
-      "stage": "cleanup"
+      "stage": "test"
     },
     {
       "cmd": [
         "docker",
-        "volume"
+        "ps"
       ],
       "exit_code": 0,
       "id": "e0019",
@@ -241,10 +241,19 @@
     {
       "cmd": [
         "docker",
-        "network"
+        "volume"
       ],
       "exit_code": 0,
       "id": "e0020",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0021",
       "stage": "cleanup"
     }
   ],

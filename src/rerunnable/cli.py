@@ -74,11 +74,12 @@ def run_cmd(
     memory: str = typer.Option("4g", help="Container memory limit."),
     cpus: float = typer.Option(2.0, help="Container CPU limit."),
     max_size: int = typer.Option(MAX_BYTES // 1024**2, help="Max repo size in MB."),
+    runs: int = typer.Option(2, min=1, help="Runs per command; 1 turns off rerun checks."),
 ) -> None:
     """Audit one repository."""
     con = Console(stderr=True, highlight=False, soft_wrap=True)
     lim = Limits(cpus=cpus, memory=memory, timeout=timeout)
-    opts = Options(ref=ref, adapter=adapter, limits=lim, max_bytes=max_size * 1024**2)
+    opts = Options(ref=ref, adapter=adapter, limits=lim, max_bytes=max_size * 1024**2, runs=runs)
 
     with con.status("starting") as status:
 

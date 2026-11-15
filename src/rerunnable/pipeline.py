@@ -17,7 +17,7 @@ from rerunnable.evidence import Store
 from rerunnable.findings import Category, Inconclusive, Outcome, make
 from rerunnable.intake import MAX_BYTES, IntakeError, intake
 from rerunnable.report import Report, RunMeta, build, write
-from rerunnable.runner import run_tests
+from rerunnable.runner import repeat_tests, run_tests
 from rerunnable.sandbox import Limits, Sandbox
 
 Progress = Callable[[str, str], None]
@@ -30,6 +30,7 @@ class Options:
     adapter: str | None = None
     limits: Limits = Limits()
     max_bytes: int = MAX_BYTES
+    runs: int = 2
 
 
 def quiet(stage: str, msg: str) -> None:
@@ -172,7 +173,7 @@ def stages(
 
         on("test", "running tests")
         tr = run_tests(sb, ad, det, plan.env, d.evidence, argv=probe.trace)
-        out.extend(tr.outcome)
+        out.extend(repeat_tests(sb, ad, det, plan.env, tr, opts.runs))
         extra["tests"] = tr.summary
         s = tr.summary
         on("test", f"{s.passed}/{s.total} passed" if s else "no results")

@@ -215,10 +215,46 @@
     {
       "cmd": [
         "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0018",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0019",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0020",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0021",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
         "ps"
       ],
       "exit_code": 0,
-      "id": "e0018",
+      "id": "e0022",
       "stage": "cleanup"
     },
     {
@@ -227,7 +263,7 @@
         "volume"
       ],
       "exit_code": 0,
-      "id": "e0019",
+      "id": "e0023",
       "stage": "cleanup"
     },
     {
@@ -236,7 +272,7 @@
         "network"
       ],
       "exit_code": 0,
-      "id": "e0020",
+      "id": "e0024",
       "stage": "cleanup"
     }
   ],

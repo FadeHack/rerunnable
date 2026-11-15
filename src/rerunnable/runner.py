@@ -2,11 +2,13 @@ from dataclasses import dataclass
 
 from rerunnable.adapters.base import Adapter, Detection, TestSummary
 from rerunnable.envbuild import diagnosed, limit_finding, tail
+from rerunnable.evidence import Evidence
 from rerunnable.findings import Category, Inconclusive, Outcome, make
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
 STAGE = "test"
 MAX_LISTED = 10
+RERUNS = 3
 
 
 @dataclass
@@ -31,6 +33,14 @@ def not_found(eid: str, why: str) -> Outcome:
         )
     )
     out.inconclusive.append(Inconclusive(item="tests", reason="nothing to rerun", evidence=[eid]))
+    return out
+
+
+def listing(items: list[str]) -> str:
+    out = "\n".join(f"- {x}" for x in items[:MAX_LISTED])
+    more = len(items) - MAX_LISTED
+    if more > 0:
+        out += f"\n- and {more} more"
     return out
 
 
@@ -86,10 +96,7 @@ def run_tests(
     out.checks.append("tests")
     bad = s.failed + s.errors
     if bad:
-        listed = "\n".join(f"- {x}" for x in s.failures[:MAX_LISTED])
-        more = len(s.failures) - MAX_LISTED
-        if more > 0:
-            listed += f"\n- and {more} more"
+        listed = listing(s.failures)
         out.findings.append(
             make(
                 Category.TESTS_FAIL_AS_IS,
@@ -102,3 +109,91 @@ def run_tests(
         )
         out.findings += diagnosed(sb, e, adapter.diagnose, STAGE)
     return TestResult(out, s, e.id)
+
+
+def result_of(sb: Sandbox, adapter: Adapter, name: str, e: Evidence) -> TestSummary | None:
+    path = sb.store.root / "artifacts" / e.id / name
+    if timed_out(e) or killed(e) or not path.is_file():
+        return None
+    try:
+        s = adapter.parse_tests(path)
+    except Exception:  # noqa: BLE001
+        return None
+    return s if s.total else None
+
+
+def repeat_tests(
+    sb: Sandbox,
+    adapter: Adapter,
+    det: Detection,
+    env: dict[str, str],
+    first: TestResult,
+    runs: int,
+    reruns: int = RERUNS,
+) -> Outcome:
+    """Reruns the suite in fresh containers, then reruns tests that failed every time so far.
+
+    Returns the test outcome to use: unchanged when nothing is flaky, otherwise with flaky
+    tests split out of the failures.
+    """
+    plan = adapter.test_plan(det)
+    s1 = first.summary
+    if runs < 2 or plan is None or s1 is None or not s1.total or first.eid is None:
+        return first.outcome
+
+    suites = [set(s1.failures)]
+    eids = [first.eid]
+    for _ in range(runs - 1):
+        e = sb.run("exec", plan.argv, env, STAGE)
+        s = result_of(sb, adapter, plan.result, e)
+        if s is not None:
+            suites.append(set(s.failures))
+            eids.append(e.id)
+    seen: dict[str, list[bool]] = {}
+    for x in sorted(set().union(*suites)):
+        seen[x] = [x in f for f in suites]
+
+    for _ in range(reruns):
+        todo = [x for x, fails in seen.items() if all(fails)]
+        rp = adapter.rerun_tests(det, todo) if todo else None
+        if rp is None:
+            break
+        e = sb.run("exec", rp.argv, env, STAGE)
+        s = result_of(sb, adapter, rp.result, e)
+        if s is None:
+            break
+        eids.append(e.id)
+        for x in todo:
+            seen[x].append(x in s.failures)
+
+    flaky = [x for x, fails in seen.items() if any(fails) and not all(fails)]
+    if not flaky:
+        return first.outcome
+    always = [x for x, fails in seen.items() if all(fails)]
+    out = Outcome(
+        findings=[f for f in first.outcome.findings if f.category != Category.TESTS_FAIL_AS_IS],
+        inconclusive=list(first.outcome.inconclusive),
+        checks=list(first.outcome.checks),
+    )
+    pattern = [f"{x}: " + ", ".join("fail" if f else "pass" for f in seen[x]) for x in flaky]
+    out.findings.append(
+        make(
+            Category.TESTS_FLAKY,
+            f"{len(flaky)} tests give different results across runs",
+            f"Outcomes per run, each in a fresh container:\n\n{listing(pattern)}",
+            eids,
+            stage=STAGE,
+            hint="Seed random generators and remove dependence on timing or test order.",
+        )
+    )
+    if always:
+        out.findings.append(
+            make(
+                Category.TESTS_FAIL_AS_IS,
+                f"{len(always)} of {s1.total} tests fail as published",
+                f"Failed in every run:\n\n{listing(always)}",
+                eids,
+                stage=STAGE,
+            )
+        )
+    return out
