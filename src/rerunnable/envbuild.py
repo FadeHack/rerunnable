@@ -54,6 +54,9 @@ def diagnosed(sb: Sandbox, e: Evidence, diagnose: Diagnose | None, stage: str) -
     if diagnose is None:
         return []
     drafts = diagnose(log_text(sb.store, e))
+    if stage == STAGE:
+        # The install proxy log already records network use, with every host.
+        drafts = [d for d in drafts if d.category != Category.RUNTIME_NETWORK_ACCESS]
     return [
         make(d.category, d.title, d.detail, [e.id], stage=stage, severity=d.severity, hint=d.hint)
         for d in drafts

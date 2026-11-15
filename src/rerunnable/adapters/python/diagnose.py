@@ -16,6 +16,37 @@ NOT_FOUND = re.compile(
     r"not found in the package registry|there is no version of|No matching distribution"
 )
 RESOLVER_LINE = re.compile(r"(Because .*|.*unsatisfiable.*)")
+NETWORK = re.compile(
+    r"gaierror|Temporary failure in name resolution|Name or service not known"
+    r"|nodename nor servname provided|NameResolutionError|NewConnectionError"
+    r"|Failed to establish a new connection|urlopen error|Network is unreachable"
+)
+HOSTS = [
+    re.compile(r"host='([\w.-]+)'"),
+    re.compile(r"Failed to resolve '([\w.-]+)'"),
+    re.compile(r"https?://([\w.-]+)"),
+]
+
+
+def network(log: str) -> FindingDraft | None:
+    if not NETWORK.search(log):
+        return None
+    hosts: list[str] = []
+    for rx in HOSTS:
+        for h in rx.findall(log):
+            if h not in hosts:
+                hosts.append(h)
+        if hosts:
+            break
+    seen = next(x for x in log.splitlines() if NETWORK.search(x))
+    title = f"Tries to reach {', '.join(hosts[:3])}" if hosts else "Tries to reach the network"
+    return FindingDraft(
+        category=Category.RUNTIME_NETWORK_ACCESS,
+        title=title,
+        detail=f"The run needs network access, which the sandbox blocks. The log shows: "
+        f"{seen.strip()}",
+        hint="Ship the data with the repo or document the download as a separate step.",
+    )
 
 
 def diagnose(log: str) -> list[FindingDraft]:
@@ -46,4 +77,7 @@ def diagnose(log: str) -> list[FindingDraft]:
                 hint="Loosen or align the conflicting constraints.",
             )
         )
+    net = network(log)
+    if net:
+        out.append(net)
     return out

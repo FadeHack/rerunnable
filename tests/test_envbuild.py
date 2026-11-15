@@ -2,9 +2,9 @@ from pathlib import Path
 
 from fakes import FakeSandbox
 
-from rerunnable.adapters.base import EnvPlan, Image, Step
+from rerunnable.adapters.base import EnvPlan, FindingDraft, Image, Step
 from rerunnable.adapters.python import PythonAdapter
-from rerunnable.envbuild import build
+from rerunnable.envbuild import build, diagnosed
 from rerunnable.findings import Category
 
 PLAN = EnvPlan(
@@ -114,3 +114,17 @@ def test_harness_flag(tmp_path: Path) -> None:
     assert build(sb, PLAN).harness
     sb = FakeSandbox(tmp_path / "b", {})
     assert not build(sb, PLAN).harness
+
+
+def test_install_drops_network_drafts(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {})
+    e = sb.run("install", ["x"], {}, "env")
+
+    def diag(log: str) -> list[FindingDraft]:
+        return [
+            FindingDraft(category=Category.RUNTIME_NETWORK_ACCESS, title="net", detail="d"),
+            FindingDraft(category=Category.SYSTEM_LIBRARY_MISSING, title="lib", detail="d"),
+        ]
+
+    assert [f.title for f in diagnosed(sb, e, diag, "env")] == ["lib"]
+    assert [f.title for f in diagnosed(sb, e, diag, "exec")] == ["net", "lib"]

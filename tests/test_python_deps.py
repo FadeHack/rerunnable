@@ -231,3 +231,47 @@ def test_diagnose_system(log: str, name: str) -> None:
 
 def test_diagnose_nothing() -> None:
     assert diagnose("AssertionError: 1 != 2") == []
+
+
+REQUESTS_FAIL = """\
+Traceback (most recent call last):
+  File "/work/fetch.py", line 3, in <module>
+    r = requests.get("https://zenodo.org/records/1/files/data.csv")
+urllib3.exceptions.NameResolutionError: <urllib3.connection.HTTPSConnection object at 0x7f>: \
+Failed to resolve 'zenodo.org' ([Errno -3] Temporary failure in name resolution)
+requests.exceptions.ConnectionError: HTTPSConnectionPool(host='zenodo.org', port=443): \
+Max retries exceeded
+"""
+URLLIB_FAIL = """\
+Traceback (most recent call last):
+  File "/work/fetch.py", line 2, in <module>
+    urlopen("https://data.example.org/x.csv")
+urllib.error.URLError: <urlopen error [Errno -3] Temporary failure in name resolution>
+"""
+
+
+@pytest.mark.parametrize(
+    ("log", "host"),
+    [
+        (REQUESTS_FAIL, "zenodo.org"),
+        (URLLIB_FAIL, "data.example.org"),
+        ("socket.gaierror: [Errno -2] Name or service not known", None),
+        ("OSError: [Errno 101] Network is unreachable", None),
+    ],
+)
+def test_diagnose_network(log: str, host: str | None) -> None:
+    (d,) = diagnose(log)
+    assert d.category == Category.RUNTIME_NETWORK_ACCESS
+    if host:
+        assert host in d.title
+    else:
+        assert "network" in d.title
+
+
+def test_diagnose_url_without_error_is_not_network() -> None:
+    assert diagnose("see https://example.org for docs\nAssertionError") == []
+
+
+def test_diagnose_network_line_kept_whole() -> None:
+    (d,) = diagnose("OSError: [Errno 101] Network is unreachable")
+    assert d.detail.endswith("Network is unreachable")
