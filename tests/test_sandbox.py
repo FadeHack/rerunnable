@@ -203,7 +203,7 @@ def test_timeout_capped_by_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     sb.image_tag = "img"
     seen: list[float] = []
 
-    def fake(stage, args, timeout, stdin=None, eid=None):  # type: ignore[no-untyped-def]
+    def fake(stage, args, timeout, stdin=None, eid=None, llm=None):  # type: ignore[no-untyped-def]
         seen.append(timeout)
         return sb.store.record(stage, now(), now(), eid=eid, exit_code=0), b""
 

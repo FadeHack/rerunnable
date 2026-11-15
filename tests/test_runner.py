@@ -32,7 +32,7 @@ class Box(FakeSandbox):
         self.xml = xml
         self.code = code
 
-    def run(self, phase, cmd, env, stage, timeout=None, capture=None):  # type: ignore[no-untyped-def]
+    def run(self, phase, cmd, env, stage, timeout=None, capture=None, llm=None):  # type: ignore[no-untyped-def]
         eid = self.store.next_id()
         if self.xml is not None:
             (self.store.artifact_dir(eid) / "junit.xml").write_text(self.xml)
@@ -112,7 +112,7 @@ def test_custom_argv_and_eid(tmp_path: Path) -> None:
 
 def test_failure_is_diagnosed(tmp_path: Path) -> None:
     class Lib(Box):
-        def run(self, phase, cmd, env, stage, timeout=None, capture=None):  # type: ignore[no-untyped-def]
+        def run(self, phase, cmd, env, stage, timeout=None, capture=None, llm=None):  # type: ignore[no-untyped-def]
             eid = self.store.next_id()
             (self.store.artifact_dir(eid) / "junit.xml").write_text(junit(1, 1))
             t = now()
@@ -143,7 +143,7 @@ class Seq(FakeSandbox):
         super().__init__(root, {})
         self.xmls = xmls
 
-    def run(self, phase, cmd, env, stage, timeout=None, capture=None):  # type: ignore[no-untyped-def]
+    def run(self, phase, cmd, env, stage, timeout=None, capture=None, llm=None):  # type: ignore[no-untyped-def]
         self.calls.append((phase, cmd))
         eid = self.store.next_id()
         xml = self.xmls.pop(0)

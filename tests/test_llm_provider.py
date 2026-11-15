@@ -326,6 +326,19 @@ def test_refused_tool_call_is_an_invalid_reply() -> None:
     assert "repo.list" in r.text
 
 
+def test_unparsable_output_is_an_invalid_reply() -> None:
+    err = {
+        "error": {
+            "message": "Parsing failed. The model generated output that could not be parsed.",
+            "code": "output_parse_failed",
+            "failed_generation": "We need to list the repository first.",
+        }
+    }
+    r = make(Server(http_error(400, json.dumps(err))))[0].chat(MSGS)
+    assert r.rejected
+    assert r.text == "We need to list the repository first."
+
+
 def test_other_400_is_still_an_error() -> None:
     err = {"error": {"message": "bad", "code": "invalid_value"}}
     s = Server(http_error(400, json.dumps(err)))

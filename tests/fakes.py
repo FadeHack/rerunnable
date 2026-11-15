@@ -2,7 +2,7 @@ from pathlib import Path
 
 from rerunnable.adapters.base import Image
 from rerunnable.commands import now
-from rerunnable.evidence import Evidence, Store
+from rerunnable.evidence import Evidence, LLMTrace, Store
 from rerunnable.llm.provider import LLMError, Messages, Reply, Schema
 from rerunnable.sandbox import Limits, Phase, Sandbox
 
@@ -47,6 +47,7 @@ class FakeSandbox(Sandbox):
         stage: str,
         timeout: float | None = None,
         capture: list[str] | None = None,
+        llm: LLMTrace | None = None,
     ) -> Evidence:
         self.calls.append((phase, cmd))
         code, out = self.answers.get(" ".join(cmd), (0, ""))
@@ -61,6 +62,7 @@ class FakeSandbox(Sandbox):
             stdout=out.encode(),
             stderr=b"boom\n" if code else b"",
             note=note,
+            llm=llm,
         )
 
 

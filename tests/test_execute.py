@@ -43,7 +43,7 @@ def test_capture_is_requested(tmp_path: Path) -> None:
     seen = []
 
     class Box(FakeSandbox):
-        def run(self, phase, cmd, env, stage, timeout=None, capture=None):  # type: ignore[no-untyped-def]
+        def run(self, phase, cmd, env, stage, timeout=None, capture=None, llm=None):  # type: ignore[no-untyped-def]
             seen.append(capture)
             return super().run(phase, cmd, env, stage, timeout)
 

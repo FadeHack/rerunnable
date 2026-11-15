@@ -20,7 +20,7 @@ RETRY = {408, 409, 429, 500, 502, 503, 504}
 BACKOFF = 2.0
 MAX_WAIT = 60.0
 AGENT = f"rerunnable/{__version__}"
-REJECTED = {"json_validate_failed", "tool_use_failed"}
+REJECTED = {"json_validate_failed", "tool_use_failed", "output_parse_failed"}
 THINK = re.compile(r"<think>(.*?)(?:</think>|$)", re.S)
 
 
@@ -42,7 +42,7 @@ class Reply:
 
 
 def rejection(body: str) -> str | None:
-    """The failed generation when the server refused the reply: off schema, or a tool call."""
+    """The failed generation when the server refused the reply (bad JSON, schema or tool call)."""
     try:
         err = json.loads(body).get("error") or {}
     except (ValueError, AttributeError):

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 
 from rerunnable import commands, proxy
 from rerunnable.adapters.base import ENV, OUT, PROBE, SRC, WORK, Image
-from rerunnable.evidence import Evidence, Store
+from rerunnable.evidence import Evidence, LLMTrace, Store
 
 Phase = Literal["install", "exec"]
 UID = "10001:10001"
@@ -141,6 +141,7 @@ class Sandbox:
         timeout: float,
         stdin: bytes | None = None,
         eid: str | None = None,
+        llm: LLMTrace | None = None,
     ) -> tuple[Evidence, bytes]:
         return commands.run(
             self.store,
@@ -151,6 +152,7 @@ class Sandbox:
             eid=eid,
             image=self.image_id,
             env_id=self.volume if self.image_id else None,
+            llm=llm,
         )
 
     def tag(self, img: Image) -> str:
@@ -243,15 +245,19 @@ class Sandbox:
         stage: str,
         timeout: float | None = None,
         capture: list[str] | None = None,
+        llm: LLMTrace | None = None,
     ) -> Evidence:
-        """Runs `cmd` in a fresh container. With `capture` (noise globs), records its outputs."""
+        """Runs `cmd` in a fresh container. With `capture` (noise globs), records its outputs.
+
+        `llm` marks a command chosen by the model.
+        """
         eid = self.store.next_id()
         out = self.store.artifact_dir(eid)
         out.chmod(0o777)
         name = f"rr-{self.run_id}-{eid}"
         limit = min(timeout or self.limits.timeout, max(self.left(), 1))
         args = self.argv(phase, name, out, env, cmd, capture)
-        e, _ = self.docker(stage, args, timeout=limit, eid=eid)
+        e, _ = self.docker(stage, args, timeout=limit, eid=eid, llm=llm)
         if timed_out(e):
             self.docker(stage, ["kill", name], timeout=60)
         if not any(out.iterdir()):
