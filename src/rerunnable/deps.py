@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from rerunnable.adapters.base import DepSets, Use
+from rerunnable.adapters.base import Declared, DepSets, Use
 from rerunnable.findings import Category, Outcome, Severity, make
 
 STAGE = "deps"
@@ -136,6 +136,11 @@ def audit(s: DepSets, evidence: list[str]) -> DepResult:
     return DepResult(out, rows(s, status), replaced)
 
 
+def label(d: Declared) -> str:
+    where = f"{d.source} [{d.group}]" if d.group else d.source
+    return f"{where}: {d.spec or '(any)'}"
+
+
 def rows(s: DepSets, status: dict[str, Status]) -> list[DepRow]:
     names = {d.name for d in s.declared}
     names |= {u.dist for u in s.uses if u.kind == "third_party" and u.dist and u.static}
@@ -148,7 +153,7 @@ def rows(s: DepSets, status: dict[str, Status]) -> list[DepRow]:
             DepRow.model_validate(
                 {
                     "name": n,
-                    "declared": [f"{d.source}: {d.spec or '(any)'}" for d in ds],
+                    "declared": [label(d) for d in ds],
                     "scopes": sorted({d.scope for d in ds}),
                     "installed": installed.get(n),
                     "static": any(u.static for u in us),

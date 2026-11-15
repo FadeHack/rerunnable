@@ -69,6 +69,7 @@ def stable(r: dict[str, Any]) -> dict[str, Any]:
         "verdict": r["verdict"],
         "checks_run": r["checks_run"],
         "checks_not_run": r["checks_not_run"],
+        "checks": r["checks"],
         "run": {
             k: run[k]
             for k in ["adapter", "language_version", "tree_sha256", "license", "languages"]

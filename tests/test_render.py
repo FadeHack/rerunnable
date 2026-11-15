@@ -5,6 +5,7 @@ from typer.testing import CliRunner
 
 from rerunnable import cli
 from rerunnable.adapters.base import TestSummary
+from rerunnable.deps import DepRow
 from rerunnable.evidence import Store
 from rerunnable.findings import Category, Inconclusive, make
 from rerunnable.render import short_command, to_html, to_markdown, write_all
@@ -74,6 +75,93 @@ def test_citations_link_to_evidence(tmp_path: Path) -> None:
     page = to_html(report(tmp_path))
     assert 'href="#e0002"' in page and 'id="e0002"' in page
     assert 'href="logs/e0002.stderr"' in page
+
+
+def test_checks_show_outcome(tmp_path: Path) -> None:
+    r = report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    assert "Failed</span> Documented commands run" in page
+    assert "Passed</span> Environment builds" in page
+    assert ">Ran<" not in page
+    assert "- Failed: Documented commands run" in md
+
+
+def test_scope_statement(tmp_path: Path) -> None:
+    ex = ExecRow(
+        command="python fit.py",
+        source="README.md",
+        line=3,
+        action="run",
+        runs=["e0002", "e0002"],
+        exit_codes=[0, 0],
+        status="ok",
+    )
+    r = report(tmp_path, execution=[ex])
+    page, md = to_html(r), to_markdown(r)
+    assert "Ran 1 documented command 2 times" in page
+    assert "not compared with a paper" in page and "not compared with a paper" in md
+
+
+def test_finding_ids(tmp_path: Path) -> None:
+    r = report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    first = r.findings[0].id
+    assert f'href="#{first}">F1' in page and ">F2<" in page
+    assert "### F1. Critical:" in md
+
+
+def test_setup_steps_folded(tmp_path: Path) -> None:
+    s = Store(tmp_path, tool_version="0.1.0")
+    s.record("env", T0, T0, command=["docker", "volume", "create", "v"], exit_code=0)
+    b = s.record("exec", T0, T0, command=["docker", "run", "img", "x"], image="img", exit_code=1)
+    f = make(Category.ENTRY_POINT_FAILS, "t", "d", [b.id], stage="exec")
+    r = build(meta(), [f], [], s.records, checks_run=["entry_points"])
+    page, md = to_html(r), to_markdown(r)
+    fold = page.index('<details class="setup">')
+    ev = page.index('id="evidence"')
+    assert page.index("docker volume create", ev) > fold
+    assert page.index('id="e0002"') < fold
+    assert "1 setup and cleanup step" in page and "1 setup and cleanup step" in md
+    assert "docker volume create" not in md
+
+
+def test_host_paths_hidden(tmp_path: Path) -> None:
+    s = Store(tmp_path, tool_version="0.1.0")
+    mount = "/Users/bob/work/runs/r1/net/proxy.py:/proxy.py:ro"
+    s.record("env", T0, T0, command=["docker", "run", "-d", "-v", mount, "img"], exit_code=0)
+    r = build(meta(target="/home/bob/proj"), [], [], s.records, checks_run=[])
+    page, md = to_html(r), to_markdown(r)
+    assert "/Users/bob" not in page and "/home/bob" not in page
+    assert "/Users/bob" not in md and "/home/bob" not in md
+    assert "&lt;run&gt;/net/proxy.py" in page and "~/proj" in page
+
+
+def test_dependency_wording(tmp_path: Path) -> None:
+    row = DepRow(
+        name="uv-build",
+        declared=["pyproject.toml [build-system]: ==0.13.5"],
+        scopes=["dev"],
+        installed=None,
+        static=False,
+        runtime=False,
+        status="ok",
+    )
+    page = to_html(report(tmp_path, dependencies=[row]))
+    assert "not needed to run" in page and "not installed" not in page
+
+
+def test_run_details_wording(tmp_path: Path) -> None:
+    r = report(tmp_path)
+    r = r.model_copy(update={"run": meta(commit=None, started=T0.replace(microsecond=5))})
+    page = to_html(r)
+    assert "not a git repository" in page
+    assert "2026-01-01 00:00:00 UTC" in page and ".000005" not in page
+
+
+def test_print_hint(tmp_path: Path) -> None:
+    page = to_html(report(tmp_path))
+    assert "Ctrl+P" in page and "Cmd+P" in page
+    assert "break-after:avoid" in page
 
 
 def test_detail_lists_and_code(tmp_path: Path) -> None:

@@ -1,4 +1,26 @@
 {
+  "checks": [
+    {
+      "check": "install",
+      "outcome": "passed"
+    },
+    {
+      "check": "tests",
+      "outcome": "passed"
+    },
+    {
+      "check": "dependencies",
+      "outcome": "passed"
+    },
+    {
+      "check": "entry_points",
+      "outcome": "inconclusive"
+    },
+    {
+      "check": "determinism",
+      "outcome": "not_run"
+    }
+  ],
   "checks_not_run": [
     "determinism"
   ],
@@ -11,7 +33,7 @@
   "dependencies": [
     {
       "declared": [
-        "pyproject.toml: ==9.2.0"
+        "pyproject.toml [test]: ==9.2.0"
       ],
       "name": "pytest",
       "runtime": true,
@@ -23,7 +45,7 @@
     },
     {
       "declared": [
-        "pyproject.toml: ==0.13.5"
+        "pyproject.toml [build-system]: ==0.13.5"
       ],
       "name": "uv-build",
       "runtime": false,

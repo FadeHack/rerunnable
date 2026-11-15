@@ -26,6 +26,32 @@
       "title": "Category",
       "type": "string"
     },
+    "CheckRow": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "title": "Check",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "passed",
+            "warnings",
+            "failed",
+            "inconclusive",
+            "not_run"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "outcome"
+      ],
+      "title": "CheckRow",
+      "type": "object"
+    },
     "DepRow": {
       "additionalProperties": false,
       "properties": {
@@ -863,6 +889,14 @@
   },
   "additionalProperties": false,
   "properties": {
+    "checks": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CheckRow"
+      },
+      "title": "Checks",
+      "type": "array"
+    },
     "checks_not_run": {
       "items": {
         "type": "string"
@@ -971,7 +1005,7 @@
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.3",
+      "default": "0.4",
       "title": "Schema Version",
       "type": "string"
     },

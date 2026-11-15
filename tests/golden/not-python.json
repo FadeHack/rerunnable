@@ -1,4 +1,26 @@
 {
+  "checks": [
+    {
+      "check": "install",
+      "outcome": "not_run"
+    },
+    {
+      "check": "tests",
+      "outcome": "not_run"
+    },
+    {
+      "check": "dependencies",
+      "outcome": "not_run"
+    },
+    {
+      "check": "entry_points",
+      "outcome": "not_run"
+    },
+    {
+      "check": "determinism",
+      "outcome": "not_run"
+    }
+  ],
   "checks_not_run": [
     "dependencies",
     "determinism",

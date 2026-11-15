@@ -1,19 +1,35 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from rerunnable.adapters.base import TestSummary
 from rerunnable.deps import DepRow
 from rerunnable.evidence import Evidence
-from rerunnable.findings import RANK, Finding, Inconclusive, Verdict, verdict
+from rerunnable.findings import RANK, Finding, Inconclusive, Severity, Verdict, verdict
 from rerunnable.rows import DetRow, ExecRow, TestRuns
 
-SCHEMA_VERSION = "0.3"
+SCHEMA_VERSION = "0.4"
 FILE = "report.json"
 CHECKS = ["dependencies", "determinism", "entry_points", "install", "tests"]
+# Pipeline order, and the stage whose findings decide each check.
+STAGES = {
+    "install": "env",
+    "tests": "test",
+    "dependencies": "deps",
+    "entry_points": "exec",
+    "determinism": "determinism",
+}
+GAPS = {
+    "install": ("environment", "install"),
+    "tests": ("tests", "test reruns"),
+    "dependencies": ("dependencies",),
+    "entry_points": ("command ",),
+    "determinism": (),
+}
+Outcome = Literal["passed", "warnings", "failed", "inconclusive", "not_run"]
 
 
 class MissingEvidence(Exception):
@@ -53,6 +69,35 @@ class Environment(BaseModel):
     snapshot: str
 
 
+class CheckRow(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    check: str
+    outcome: Outcome
+
+
+def check_rows(
+    findings: list[Finding], inconclusive: list[Inconclusive], ran: list[str]
+) -> list[CheckRow]:
+    """Failed on a critical finding from the check's stage, warnings on any other but info.
+    Matches how the verdict counts severities."""
+    rows = []
+    for check, stage in STAGES.items():
+        sevs = {f.severity for f in findings if f.stage == stage and f.scope == "as_is"}
+        gap = any(i.item.startswith(GAPS[check]) for i in inconclusive) if GAPS[check] else False
+        out: Outcome = "passed"
+        if check not in ran:
+            out = "not_run"
+        elif Severity.CRITICAL in sevs:
+            out = "failed"
+        elif gap:
+            out = "inconclusive"
+        elif sevs - {Severity.INFO}:
+            out = "warnings"
+        rows.append(CheckRow(check=check, outcome=out))
+    return rows
+
+
 class Report(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -62,6 +107,7 @@ class Report(BaseModel):
     verdict_after_repair: Verdict | None = None
     checks_run: list[str]
     checks_not_run: list[str]
+    checks: list[CheckRow] = []
     findings: list[Finding]
     inconclusive: list[Inconclusive]
     environment: Environment | None = None
@@ -104,6 +150,7 @@ def build(
         verdict=verdict(fs, inconclusive),
         checks_run=ran,
         checks_not_run=[c for c in CHECKS if c not in ran],
+        checks=check_rows(fs, inconclusive, ran),
         findings=fs,
         inconclusive=inconclusive,
         environment=environment,

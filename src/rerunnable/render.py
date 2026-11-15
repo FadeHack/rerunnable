@@ -5,12 +5,13 @@ the audited repo."""
 import html
 import math
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
 from rerunnable.evidence import Evidence
 from rerunnable.findings import Finding, Severity, Verdict, counts
-from rerunnable.report import Report
+from rerunnable.report import CheckRow, Report
 from rerunnable.rows import TestRuns
 
 MD = "report.md"
@@ -54,6 +55,13 @@ CHECKS = {
     "entry_points": "Documented commands run",
     "determinism": "Outputs repeat across fresh runs",
 }
+RESULT = {
+    "passed": ("Passed", "ok"),
+    "warnings": ("Warnings", "warn"),
+    "failed": ("Failed", "bad"),
+    "inconclusive": ("Inconclusive", "muted"),
+    "not_run": ("Not run", "muted"),
+}
 EXEC = {"ok": "Ran", "failed": "Failed", "inconclusive": "Inconclusive", "skipped": "Skipped"}
 OUTPUT = {
     "identical": "Identical",
@@ -86,6 +94,9 @@ SECTIONS = [
     ("evidence", "Evidence"),
     ("run", "Run details"),
 ]
+# Sandbox housekeeping that no finding depends on: listed last, folded away.
+SETUP = {"version", "volume", "network", "rm", "ps", "image", "inspect", "kill"}
+PRINT_HINT = "To save a PDF, print this page: Ctrl+P, or Cmd+P on a Mac."
 POLICY = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'"
 STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200]
 
@@ -140,6 +151,61 @@ def short_command(cmd: list[str] | None, image: str | None) -> str:
         if after[:1] == ["sh"] and len(after) > 1:
             return " ".join(after[1:])
     return " ".join(rest)
+
+
+def hide(s: str, r: Report) -> str:
+    """Host paths would leak the auditor's machine into a shared report."""
+    s = re.sub(r"[^\s:=]*/" + re.escape(r.run.run_id) + r"(?=[/\s:]|$)", "<run>", s)
+    return re.sub(r"(?<![\w.~])/(?:Users|home)/[^/\s:]+", "~", s)
+
+
+def shown(e: Evidence, r: Report) -> str:
+    return hide(short_command(e.command, e.image) or e.note or "", r)
+
+
+def cited(r: Report) -> set[str]:
+    ids = {i for f in r.findings for i in f.evidence}
+    ids |= {i for x in r.inconclusive for i in x.evidence}
+    ids |= {i for x in r.execution or [] for i in x.runs}
+    if r.test_runs:
+        ids |= set(r.test_runs.runs)
+    return ids
+
+
+def is_setup(e: Evidence, keep: set[str]) -> bool:
+    c = e.command or []
+    if e.id in keep or len(c) < 2 or c[0] != "docker":
+        return False
+    return c[1] in SETUP or (c[1] == "run" and "-d" in c)
+
+
+def split_evidence(r: Report) -> tuple[list[Evidence], list[Evidence]]:
+    keep = cited(r)
+    main = [e for e in r.evidence if not is_setup(e, keep)]
+    setup = [e for e in r.evidence if is_setup(e, keep)]
+    return main, setup
+
+
+def scope(r: Report) -> str:
+    parts = []
+    if r.tests is not None:
+        g = r.test_runs
+        n = sum(1 for k in g.kinds if k == "suite") if g else 1
+        parts.append(f"the test suite {plural(n, 'time')}")
+    ran = [x for x in r.execution or [] if x.action == "run"]
+    if ran:
+        n = max(len(x.runs) for x in ran) or 1
+        each = " each" if len(ran) > 1 else ""
+        parts.append(f"{plural(len(ran), 'documented command')} {plural(n, 'time')}{each}")
+    claim = "Results were not compared with a paper or any stated claim."
+    if not parts:
+        return f"No tests or documented commands ran. {claim}"
+    did = " and ".join(parts)
+    return f"Ran {did}, each time in a fresh container with the network off. {claim}"
+
+
+def stamp(t: datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 def headline(r: Report) -> str:
@@ -237,8 +303,8 @@ def md_table(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
-def md_finding(f: Finding) -> str:
-    parts = [f"### {f.severity.capitalize()}: {f.title}", f.detail.strip()]
+def md_finding(f: Finding, n: int) -> str:
+    parts = [f"### F{n}. {f.severity.capitalize()}: {f.title}", f.detail.strip()]
     if f.hint:
         parts.append(f"Suggested fix: {f.hint}")
     parts.append(f"Evidence: {', '.join(f.evidence)} ({f.stage})")
@@ -246,13 +312,14 @@ def md_finding(f: Finding) -> str:
 
 
 def to_markdown(r: Report) -> str:
-    out = [f"# Audit of {md_code(r.run.target)}"]
+    out = [f"# Audit of {md_code(hide(r.run.target, r))}"]
     out.append(f"**{VERDICT[r.verdict]}.** {LEAD[r.verdict]}")
-    who = f"Commit {md_code(r.run.commit[:12])}" if r.run.commit else "No commit"
+    out.append(scope(r))
+    who = f"Commit {md_code(r.run.commit[:12])}" if r.run.commit else "Not a git repository"
     out.append(f"{headline(r)} {who}, run {r.run.run_id}, rerunnable {r.run.tool_version}.")
 
     out.append("## Findings")
-    out += [md_finding(f) for f in r.findings] or ["No findings."]
+    out += [md_finding(f, n) for n, f in enumerate(r.findings, 1)] or ["No findings."]
 
     out.append("## Inconclusive")
     if r.inconclusive:
@@ -266,9 +333,9 @@ def to_markdown(r: Report) -> str:
         out.append("Every check that started finished.")
 
     out.append("## Checks")
-    ran = [f"- Ran: {CHECKS.get(c, c)}" for c in r.checks_run]
-    ran += [f"- Not run: {CHECKS.get(c, c)}" for c in r.checks_not_run]
-    out.append("\n".join(ran))
+    out.append(
+        "\n".join(f"- {RESULT[c.outcome][0]}: {CHECKS.get(c.check, c.check)}" for c in r.checks)
+    )
 
     out.append("## Commands")
     empty = commands_empty(r)
@@ -341,12 +408,16 @@ def to_markdown(r: Report) -> str:
         out.append(md_table(["Stage", "Steps", "Time"], rows))
 
     out.append("## Evidence")
+    main, setup = split_evidence(r)
     rows = []
-    for e in r.evidence:
-        what = short_command(e.command, e.image) or e.note or ""
+    for e in main:
+        what = shown(e, r)
         code = "" if e.exit_code is None else str(e.exit_code)
         rows.append([e.id, e.stage, md_code(what) if what else "", code, dur(seconds(e))])
     out.append(md_table(["ID", "Stage", "Command", "Exit", "Time"], rows))
+    if setup:
+        n = plural(len(setup), "setup and cleanup step")
+        out.append(f"{n} for the sandbox are left out here. They are listed in report.json.")
 
     out.append("## Run details")
     out.append("\n".join(f"- {k}: {v}" for k, v in details(r)))
@@ -356,17 +427,17 @@ def to_markdown(r: Report) -> str:
 def details(r: Report) -> list[tuple[str, str]]:
     m = r.run
     rows = [
-        ("Target", m.target),
-        ("Ref", m.ref or "default branch"),
-        ("Commit", m.commit or "none"),
+        ("Target", hide(m.target, r)),
+        ("Ref", m.ref or ("default branch" if m.commit else "none")),
+        ("Commit", m.commit or "none (not a git repository)"),
         ("Tree SHA-256", m.tree_sha256 or "none"),
         ("Uncommitted changes", "unknown" if m.dirty is None else ("yes" if m.dirty else "no")),
         ("Size", "unknown" if m.size_bytes is None else f"{m.size_bytes} bytes"),
         ("License", m.license or "none found"),
         ("Adapter", f"{m.adapter or 'none'} {m.language_version or ''}".strip()),
         ("Run ID", m.run_id),
-        ("Started", m.started.isoformat()),
-        ("Ended", m.ended.isoformat()),
+        ("Started", stamp(m.started)),
+        ("Ended", stamp(m.ended)),
         ("rerunnable", m.tool_version),
         ("Docker", m.docker_version or "unknown"),
         ("Host", f"{m.host_os} {m.host_arch}"),
@@ -383,14 +454,14 @@ def cite(ids: list[str]) -> str:
     return " ".join(f'<a href="#{h(i)}">[{h(i)}]</a>' for i in ids)
 
 
-def html_finding(f: Finding) -> str:
+def html_finding(f: Finding, n: int) -> str:
     sev = f.severity.value
     hint = f'<p class="hint"><span>Suggested fix</span> {inline(f.hint)}</p>' if f.hint else ""
     return (
         f'<article class="finding sev-{sev}" id="{h(f.id)}">'
         f'<p class="sev"><span class="mark" aria-hidden="true">{MARK[f.severity]}</span>'
         f'{sev.capitalize()}<span class="stage">{h(f.stage)}</span></p>'
-        f"<h3>{inline(f.title)}</h3>"
+        f'<h3><span class="fid">F{n}</span> {inline(f.title)}</h3>'
         f'<div class="detail">{prose(f.detail)}</div>{hint}'
         f'<p class="cite">Evidence {cite(f.evidence)}</p></article>'
     )
@@ -420,7 +491,7 @@ def empty(text: str) -> str:
 
 
 def sec_findings(r: Report) -> str:
-    return "".join(html_finding(f) for f in r.findings) or empty("No findings.")
+    return "".join(html_finding(f, n) for n, f in enumerate(r.findings, 1)) or empty("No findings.")
 
 
 def sec_inconclusive(r: Report) -> str:
@@ -435,14 +506,13 @@ def sec_inconclusive(r: Report) -> str:
     return f'<ul class="plain">{items}</ul>'
 
 
+def check_item(c: CheckRow) -> str:
+    word, tone = RESULT[c.outcome]
+    return f'<li><span class="status {tone}">{word}</span> {h(CHECKS.get(c.check, c.check))}</li>'
+
+
 def sec_checks(r: Report) -> str:
-    items = "".join(
-        f'<li><span class="status ok">Ran</span> {h(CHECKS.get(c, c))}</li>' for c in r.checks_run
-    )
-    items += "".join(
-        f'<li><span class="status muted">Not run</span> {h(CHECKS.get(c, c))}</li>'
-        for c in r.checks_not_run
-    )
+    items = "".join(check_item(c) for c in r.checks)
     return f'<ul class="checks">{items}</ul>'
 
 
@@ -532,11 +602,12 @@ def sec_dependencies(r: Report) -> str:
     rows = []
     for d in r.dependencies:
         used = [w for w, on in [("imported", d.static), ("loaded", d.runtime)] if on]
+        idle = d.status == "ok" and not d.installed and not used
         rows.append(
             [
                 f"<code>{h(d.name)}</code>",
                 h("; ".join(d.declared) or "not declared"),
-                h(d.installed or "not installed"),
+                h("not needed to run" if idle else d.installed or "not installed"),
                 h(", ".join(used) or "not seen"),
                 status(d.status, DEP[d.status]),
             ]
@@ -603,7 +674,7 @@ def sec_time(r: Report) -> str:
         for e in es:
             left = (e.started - r.run.started).total_seconds()
             width = max(seconds(e), span / 400)
-            what = short_command(e.command, e.image) or e.note or e.stage
+            what = shown(e, r) or e.stage
             tip = f"{e.id} {what}, {dur(seconds(e))}"
             segs += (
                 f'<span class="seg" style="left:{pct(max(left, 0), span)};'
@@ -646,17 +717,16 @@ def logs(e: Evidence) -> str:
     return " ".join(links) or "none"
 
 
-def sec_evidence(r: Report) -> str:
-    if not r.evidence:
-        return empty("No evidence was recorded.")
+def evidence_table(es: list[Evidence], r: Report) -> str:
     rows = []
-    for e in r.evidence:
-        what = short_command(e.command, e.image)
-        cell = f"<code>{h(what)}</code>" if what else h(e.note or "")
-        if e.command and what != " ".join(e.command):
+    for e in es:
+        what = hide(short_command(e.command, e.image), r)
+        cell = f"<code>{h(what)}</code>" if what else h(hide(e.note or "", r))
+        full = hide(" ".join(e.command or []), r)
+        if e.command and what != full:
             cell += (
-                "<details><summary>Full command</summary>"
-                f"<pre>{h(' '.join(e.command))}</pre></details>"
+                '<details class="full"><summary>Full command</summary>'
+                f"<pre>{h(full)}</pre></details>"
             )
         rows.append(
             [
@@ -669,6 +739,20 @@ def sec_evidence(r: Report) -> str:
             ]
         )
     return table(["ID", "Stage", "Command", "Exit", "Time", "Logs and files"], rows, "evidence")
+
+
+def sec_evidence(r: Report) -> str:
+    if not r.evidence:
+        return empty("No evidence was recorded.")
+    main, setup = split_evidence(r)
+    out = evidence_table(main, r)
+    if setup:
+        n = plural(len(setup), "setup and cleanup step")
+        out += (
+            f'<details class="setup"><summary>{n} for the sandbox</summary>'
+            f"{evidence_table(setup, r)}</details>"
+        )
+    return out
 
 
 def sec_run(r: Report) -> str:
@@ -692,9 +776,15 @@ BUILD = {
 
 def nav(r: Report) -> str:
     n = {"findings": len(r.findings), "inconclusive": len(r.inconclusive)}
+    subs = "".join(
+        f'<li><a href="#{h(f.id)}">F{i} <span class="count">{f.severity.capitalize()}</span></a>'
+        "</li>"
+        for i, f in enumerate(r.findings, 1)
+    )
     items = "".join(
         f'<li><a href="#{k}">{h(v)}</a>'
         + (f' <span class="count">{n[k]}</span>' if n.get(k) else "")
+        + (f'<ol class="sub">{subs}</ol>' if k == "findings" and subs else "")
         + "</li>"
         for k, v in SECTIONS
     )
@@ -720,7 +810,7 @@ def to_html(r: Report) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{POLICY}">
 <meta name="color-scheme" content="light dark">
-<title>Audit of {h(m.target)}: {VERDICT[r.verdict]}</title>
+<title>Audit of {h(hide(m.target, r))}: {VERDICT[r.verdict]}</title>
 <style>{CSS}</style>
 </head>
 <body>
@@ -728,8 +818,9 @@ def to_html(r: Report) -> str:
 <div class="page">
 <header class="masthead">
 <p class="brand">rerunnable</p>
-<h1>Audit of <code>{h(m.target)}</code></h1>
+<h1>Audit of <code>{h(hide(m.target, r))}</code></h1>
 <p class="meta">{" · ".join(facts)}</p>
+<p class="print-hint">{PRINT_HINT}</p>
 </header>
 {nav(r)}
 <main id="main">
@@ -737,6 +828,7 @@ def to_html(r: Report) -> str:
 <p class="label">Verdict</p>
 <p class="word">{VERDICT[r.verdict]}</p>
 <p class="lead">{h(LEAD[r.verdict])}</p>
+<p class="scope">{h(scope(r))}</p>
 <p class="tally">{h(headline(r))}</p>
 </section>
 {sections}
@@ -815,7 +907,13 @@ border-bottom:4px double var(--tone)}
 .verdict .word{margin:.25rem 0;font:600 clamp(2rem,7vw,3.25rem)/1.1 var(--serif);
 color:var(--tone);letter-spacing:.01em}
 .verdict .lead{margin:.5rem 0 0;max-width:40rem;font:1.125rem/1.5 var(--serif)}
+.verdict .scope{margin:.75rem 0 0;max-width:40rem}
 .verdict .tally{margin:.5rem 0 0;color:var(--muted)}
+.print-hint{margin:.25rem 0 0;color:var(--muted);font-size:.8125rem}
+.fid{font-family:var(--sans);font-size:.8em;color:var(--muted);margin-right:.25rem}
+.toc .sub{display:none}
+td[data-label="Time"],td[data-label="Exit codes"]{white-space:nowrap}
+.setup{margin-top:1rem}
 section{padding-top:1.75rem}
 section>h2{font-size:1.5rem;margin:0 0 .75rem;padding-bottom:.25rem;
 border-bottom:1px solid var(--rule)}
@@ -841,9 +939,11 @@ margin-right:.25rem}
 .plain{list-style:none;padding:0;margin:0}
 .plain li{margin:.25rem 0}
 .checks{list-style:none;padding:0;margin:0;display:grid;gap:.5rem}
-.checks li{display:flex;gap:.75rem;align-items:baseline}
+.checks li{display:grid;grid-template-columns:6.5rem minmax(0,1fr);gap:.75rem;
+align-items:baseline}
 .status{font-size:.8125rem;font-weight:600;white-space:nowrap}
-.status.ok{color:var(--pass)}.status.bad{color:var(--fail)}.status.muted{color:var(--muted)}
+.status.ok{color:var(--pass)}.status.warn{color:var(--warn)}.status.bad{color:var(--fail)}
+.status.muted{color:var(--muted)}
 .status.bad::before{content:"\\2715\\00a0"}
 .reason{display:block;color:var(--muted);font-size:.875rem}
 .table-wrap{max-width:100%}
@@ -904,6 +1004,8 @@ grid-template-areas:"head head" "toc main" ". foot"}
 .toc nav,.toc{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto}
 .toc ol{display:block}
 .toc a{min-height:36px;padding:0}
+.toc .sub{display:block;margin:0 0 .25rem .75rem}
+.toc .sub a{min-height:28px;font-size:.875rem;gap:.375rem}
 }
 @media (max-width:40rem){
 body{font-size:.9375rem}
@@ -919,7 +1021,10 @@ padding:.25rem 0}
 }
 @media print{
 body{background:#fff;color:#000;font-size:10.5pt}
-.toc,.skip{display:none}
+.toc,.skip,.print-hint{display:none}
+h2,h3,figcaption,.sev{break-after:avoid}
+.setup>*:not(summary){display:none!important}
+.full{display:none}
 .page{display:block;max-width:none;padding:0}
 .finding,tr,.chart{break-inside:avoid}
 a{text-decoration:none}
