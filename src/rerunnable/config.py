@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -8,6 +9,7 @@ API_KEY = "RERUNNABLE_LLM_API_KEY"
 MODEL = "RERUNNABLE_LLM_MODEL"
 PREFIX = "RERUNNABLE_"
 ENV_FILE = ".env"
+WORD = re.compile(r"^[a-z]+$")
 
 T = TypeVar("T")
 
@@ -25,6 +27,7 @@ class LLMConfig:
     json_mode: bool = False
     timeout: float = 120
     tries: int = 4
+    reasoning_effort: str | None = None
 
 
 def flag(s: str) -> bool:
@@ -70,6 +73,7 @@ def llm_config(env: Mapping[str, str]) -> LLMConfig | None:
         "json_mode": setting(env, "JSON_MODE", flag, lambda v: True),
         "timeout": setting(env, "TIMEOUT", float, lambda v: v > 0),
         "tries": setting(env, "TRIES", int, lambda v: v >= 1),
+        "reasoning_effort": setting(env, "REASONING_EFFORT", str, lambda v: bool(WORD.match(v))),
     }
     return replace(cfg, **{k: v for k, v in opts.items() if v is not None})
 

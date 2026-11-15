@@ -7,6 +7,7 @@ from urllib.request import Request
 
 import pytest
 
+from rerunnable import __version__
 from rerunnable.config import LLMConfig
 from rerunnable.llm.provider import LLMError, OpenAICompat, split_thinking
 
@@ -95,6 +96,7 @@ def test_request_shape() -> None:
     assert req.get_method() == "POST"
     assert req.get_header("Authorization") == f"Bearer {KEY}"
     assert req.get_header("Content-type") == "application/json"
+    assert req.get_header("User-agent") == f"rerunnable/{__version__}"
     assert s.sent() == {
         "model": "some-model",
         "messages": MSGS,
@@ -268,3 +270,51 @@ def test_socket_timeout_is_time_left() -> None:
     p, _ = make(s, cfg)
     p.chat(MSGS)
     assert s.timeouts == [100, 98]
+
+
+def test_reasoning_effort_sent_when_set() -> None:
+    cfg = LLMConfig(CFG.base_url, KEY, CFG.model, rpm=CFG.rpm, reasoning_effort="low")
+    s = Server(body())
+    p, _ = make(s, cfg)
+    p.chat(MSGS)
+    assert s.sent()["reasoning_effort"] == "low"
+
+
+def test_reasoning_tokens_recorded() -> None:
+    b = body()
+    b["usage"]["completion_tokens_details"] = {"reasoning_tokens": 44}
+    s = Server(b)
+    p, _ = make(s)
+    r = p.chat(MSGS)
+    assert r.reasoning_tokens == 44
+    assert r.usage["completion_tokens"] == 5
+
+
+def test_reasoning_tokens_absent() -> None:
+    p, _ = make(Server(body()))
+    assert p.chat(MSGS).reasoning_tokens is None
+
+
+def test_schema_rejection_is_an_invalid_reply() -> None:
+    err = {
+        "error": {
+            "message": "Failed to validate JSON.",
+            "type": "invalid_request_error",
+            "code": "json_validate_failed",
+            "failed_generation": '{"answer": "x"}',
+        }
+    }
+    s = Server(http_error(400, json.dumps(err)))
+    p, _ = make(s)
+    r = p.chat(MSGS)
+    assert r.rejected
+    assert r.text == '{"answer": "x"}'
+    assert len(s.requests) == 1
+
+
+def test_other_400_is_still_an_error() -> None:
+    err = {"error": {"message": "bad", "code": "invalid_value"}}
+    s = Server(http_error(400, json.dumps(err)))
+    p, _ = make(s)
+    with pytest.raises(LLMError):
+        p.chat(MSGS)

@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from rerunnable import __version__
 from rerunnable.config import LLMConfig
 
 Messages = list[dict[str, str]]
@@ -17,6 +18,8 @@ Opener = Callable[..., Any]
 RETRY = {408, 409, 429, 500, 502, 503, 504}
 BACKOFF = 2.0
 MAX_WAIT = 60.0
+AGENT = f"rerunnable/{__version__}"
+REJECTED = "json_validate_failed"
 THINK = re.compile(r"<think>(.*?)(?:</think>|$)", re.S)
 
 
@@ -27,11 +30,25 @@ class Reply:
     model: str
     reasoning: str | None = None
     usage: dict[str, int] = field(default_factory=dict)
+    reasoning_tokens: int | None = None
     attempts: int = 1
+    rejected: bool = False
 
     @property
     def truncated(self) -> bool:
         return self.finish == "length"
+
+
+def rejection(body: str) -> str | None:
+    """The failed generation when the server rejected a reply against the schema."""
+    try:
+        err = json.loads(body).get("error") or {}
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(err, dict) or err.get("code") != REJECTED:
+        return None
+    gen = err.get("failed_generation")
+    return gen if isinstance(gen, str) else ""
 
 
 class LLMError(Exception):
@@ -91,6 +108,8 @@ class OpenAICompat:
             p["top_p"] = c.top_p
         if c.seed is not None:
             p["seed"] = c.seed
+        if c.reasoning_effort is not None:
+            p["reasoning_effort"] = c.reasoning_effort
         if c.json_mode:
             p["response_format"] = {"type": "json_object"}
         return p
@@ -111,6 +130,7 @@ class OpenAICompat:
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.cfg.api_key}",
+            "User-Agent": AGENT,
         }
         url = f"{self.cfg.base_url}/chat/completions"
         deadline = self.clock() + self.cfg.timeout
@@ -128,7 +148,11 @@ class OpenAICompat:
                 return self.parse(raw, n)
             except HTTPError as e:
                 status = e.code
-                text = self.clean(e.read().decode(errors="replace")[:300])
+                full = e.read().decode(errors="replace")
+                gen = rejection(full) if e.code == 400 else None
+                if gen is not None:
+                    return Reply(gen, None, self.model, attempts=n, rejected=True)
+                text = self.clean(full[:300])
                 why = f"HTTP {e.code}: {text}" if text else f"HTTP {e.code}"
                 if e.code not in RETRY:
                     raise LLMError(why, e.code, n) from None
@@ -154,13 +178,16 @@ class OpenAICompat:
             msg = ch.get("message") or {}
             text, think = split_thinking(msg.get("content") or "")
             reasoning = msg.get("reasoning_content") or msg.get("reasoning") or think
-            usage = {k: v for k, v in (doc.get("usage") or {}).items() if isinstance(v, int)}
+            u = doc.get("usage") or {}
+            usage = {k: v for k, v in u.items() if isinstance(v, int)}
+            rt = (u.get("completion_tokens_details") or {}).get("reasoning_tokens")
             return Reply(
                 text=text,
                 finish=ch.get("finish_reason"),
                 model=doc.get("model") or self.model,
                 reasoning=reasoning,
                 usage=usage,
+                reasoning_tokens=rt if isinstance(rt, int) else None,
                 attempts=attempts,
             )
         except (ValueError, AttributeError, TypeError, IndexError):

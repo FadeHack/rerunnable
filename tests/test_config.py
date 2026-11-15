@@ -23,6 +23,7 @@ def test_defaults() -> None:
     assert cfg.json_mode is False
     assert cfg.timeout == 120
     assert cfg.tries == 4
+    assert cfg.reasoning_effort is None
 
 
 def test_model_settings() -> None:
@@ -36,6 +37,7 @@ def test_model_settings() -> None:
         "RERUNNABLE_LLM_JSON_MODE": "yes",
         "RERUNNABLE_LLM_TIMEOUT": "60",
         "RERUNNABLE_LLM_TRIES": "2",
+        "RERUNNABLE_LLM_REASONING_EFFORT": "low",
     }
     cfg = llm_config(env)
     assert cfg == LLMConfig(
@@ -50,6 +52,7 @@ def test_model_settings() -> None:
         json_mode=True,
         timeout=60,
         tries=2,
+        reasoning_effort="low",
     )
 
 
@@ -65,6 +68,7 @@ def test_model_settings() -> None:
         ("RERUNNABLE_LLM_SEED", "1.5"),
         ("RERUNNABLE_LLM_JSON_MODE", "maybe"),
         ("RERUNNABLE_LLM_TRIES", "0"),
+        ("RERUNNABLE_LLM_REASONING_EFFORT", "very low"),
     ],
 )
 def test_bad_setting(name: str, value: str) -> None:

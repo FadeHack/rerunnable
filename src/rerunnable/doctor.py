@@ -8,6 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from rerunnable.config import llm_config
+from rerunnable.llm.provider import AGENT
 
 Status = Literal["ok", "warn", "fail"]
 
@@ -56,7 +57,8 @@ def check_endpoint(env: Mapping[str, str]) -> Check | None:
         return None
     if cfg is None:
         return None
-    req = Request(f"{cfg.base_url}/models", headers={"Authorization": f"Bearer {cfg.api_key}"})
+    headers = {"Authorization": f"Bearer {cfg.api_key}", "User-Agent": AGENT}
+    req = Request(f"{cfg.base_url}/models", headers=headers)
     try:
         with urlopen(req, timeout=10) as r:
             body = r.read()

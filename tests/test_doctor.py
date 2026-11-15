@@ -124,12 +124,14 @@ def test_endpoint_sends_key(monkeypatch: pytest.MonkeyPatch) -> None:
     def opener(req: Any, timeout: float) -> Resp:
         seen["url"] = req.full_url
         seen["auth"] = req.get_header("Authorization")
+        seen["ua"] = req.get_header("User-agent")
         return Resp(b'{"data": []}')
 
     monkeypatch.setattr(doctor, "urlopen", opener)
     doctor.check_endpoint(ENV)
     assert seen["url"] == "https://llm.example/v1/models"
     assert seen["auth"] == "Bearer sk-secret-123"
+    assert seen["ua"].startswith("rerunnable/")
 
 
 def test_endpoint_model_not_listed(monkeypatch: pytest.MonkeyPatch) -> None:
