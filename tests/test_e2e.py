@@ -2,11 +2,14 @@
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
+from typer.testing import CliRunner
 
+from rerunnable import cli
 from rerunnable.findings import Category, Verdict
 from rerunnable.pipeline import audit
 
@@ -41,11 +44,27 @@ CASES = {
     ),
     "syslib": (Verdict.FAIL, [Category.INSTALL_FAILED, Category.SYSTEM_LIBRARY_MISSING]),
     "install-network": (Verdict.PASS_WITH_WARNINGS, [Category.RUNTIME_NETWORK_ACCESS]),
+    "readme-missing": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS]),
+    "rand-unseeded": (
+        Verdict.FAIL,
+        [Category.NONDETERMINISTIC_OUTPUT, Category.UNSEEDED_RANDOMNESS],
+    ),
+    "rand-seeded": (Verdict.PASS, []),
+    "timestamp": (Verdict.PASS, []),
+    "tests-flaky": (
+        Verdict.PASS_WITH_WARNINGS,
+        [Category.TESTS_FLAKY, Category.UNSEEDED_RANDOMNESS],
+    ),
+    "abs-path": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS, Category.HARDCODED_ABSOLUTE_PATH]),
+    "net-download": (Verdict.INCONCLUSIVE, [Category.RUNTIME_NETWORK_ACCESS]),
 }
+
+# Which tests fail differs per run, so these goldens leave out test results and ids.
+RANDOM = {"tests-flaky"}
 
 
 def stable(r: dict[str, Any]) -> dict[str, Any]:
-    run = r["run"]
+    run, det = r["run"], r["determinism"]
     return {
         "verdict": r["verdict"],
         "checks_run": r["checks_run"],
@@ -62,7 +81,7 @@ def stable(r: dict[str, Any]) -> dict[str, Any]:
         "tests": r["tests"],
         "test_runs": r["test_runs"],
         "execution": r["execution"],
-        "determinism": r["determinism"],
+        "determinism": det and [values(row) for row in det],
         "dependencies": [
             {k: v for k, v in row.items() if k != "installed"} for row in r["dependencies"] or []
         ],
@@ -80,6 +99,27 @@ def stable(r: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def values(row: dict[str, Any]) -> dict[str, Any]:
+    """Random outputs differ in value from run to run, so only the location is kept."""
+    return row | {"detail": re.sub(r"'[^']*'", "'?'", row["detail"])}
+
+
+def loose(r: dict[str, Any]) -> dict[str, Any]:
+    keep = {k: v for k, v in r.items() if k not in {"tests", "test_runs", "evidence"}}
+    keep["findings"] = [{k: f[k] for k in ["category", "severity", "stage"]} for f in r["findings"]]
+    return keep
+
+
+def rerender(root: Path) -> None:
+    names = ["report.md", "report.html"]
+    before = [(root / n).read_bytes() for n in names]
+    for n in names:
+        (root / n).unlink()
+    res = CliRunner().invoke(cli.app, ["report", str(root)])
+    assert res.exit_code == 0, res.output
+    assert [(root / n).read_bytes() for n in names] == before
+
+
 @pytest.mark.docker
 @pytest.mark.parametrize("name", sorted(CASES))
 def test_fixture(name: str, tmp_path: Path) -> None:
@@ -88,9 +128,11 @@ def test_fixture(name: str, tmp_path: Path) -> None:
     assert report.verdict == want
     assert [f.category for f in report.findings] == cats
     assert all(f.evidence for f in report.findings)
-    assert (root / "report.md").is_file() and (root / "report.html").is_file()
+    rerender(root)
 
     got = stable(json.loads((root / "report.json").read_text()))
+    if name in RANDOM:
+        got = loose(got)
     golden = GOLDEN / f"{name}.json"
     if os.environ.get("RERUNNABLE_UPDATE_GOLDEN"):
         golden.parent.mkdir(exist_ok=True)

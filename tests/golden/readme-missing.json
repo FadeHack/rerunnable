@@ -1,0 +1,326 @@
+{
+  "checks_not_run": [
+    "determinism"
+  ],
+  "checks_run": [
+    "dependencies",
+    "entry_points",
+    "install",
+    "tests"
+  ],
+  "dependencies": [
+    {
+      "declared": [
+        "pyproject.toml: ==9.2.0"
+      ],
+      "name": "pytest",
+      "runtime": true,
+      "scopes": [
+        "optional"
+      ],
+      "static": false,
+      "status": "ok"
+    },
+    {
+      "declared": [
+        "pyproject.toml: ==0.13.5"
+      ],
+      "name": "uv-build",
+      "runtime": false,
+      "scopes": [
+        "dev"
+      ],
+      "static": false,
+      "status": "ok"
+    }
+  ],
+  "determinism": [],
+  "discovery": {
+    "found": {
+      "conda": [],
+      "lock": [],
+      "manifest": [
+        "pyproject.toml"
+      ],
+      "requirements": [],
+      "test_config": []
+    },
+    "generic": {
+      "ci": [],
+      "dockerfile": [],
+      "makefile": [],
+      "readme": [
+        "README.md"
+      ]
+    },
+    "missing": [
+      "lock file"
+    ]
+  },
+  "evidence": [
+    {
+      "cmd": [
+        "docker",
+        "version"
+      ],
+      "exit_code": 0,
+      "id": "e0001",
+      "stage": "meta"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0002",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0003",
+      "stage": "discovery"
+    },
+    {
+      "cmd": [
+        "docker",
+        "build"
+      ],
+      "exit_code": 0,
+      "id": "e0004",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "image"
+      ],
+      "exit_code": 0,
+      "id": "e0005",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0006",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0007",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0008",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0009",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0010",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0011",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0013",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0014",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0015",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0016",
+      "stage": "deps"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0017",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0018",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0019",
+      "stage": "exec"
+    },
+    {
+      "cmd": [
+        "docker",
+        "ps"
+      ],
+      "exit_code": 0,
+      "id": "e0020",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0021",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0022",
+      "stage": "cleanup"
+    }
+  ],
+  "execution": [
+    {
+      "action": "skip",
+      "argv": [],
+      "command": "pip install .[test]",
+      "exit_codes": [],
+      "line": 7,
+      "reason": "installs packages or creates an environment",
+      "runs": [],
+      "source": "README.md",
+      "status": "skipped"
+    },
+    {
+      "action": "run",
+      "argv": [
+        "python",
+        "run_analysis.py"
+      ],
+      "command": "python run_analysis.py",
+      "exit_codes": [
+        2
+      ],
+      "line": 8,
+      "reason": null,
+      "runs": [
+        "e0019"
+      ],
+      "source": "README.md",
+      "status": "failed"
+    }
+  ],
+  "findings": [
+    {
+      "category": "entry_point_fails",
+      "evidence": [
+        "e0019"
+      ],
+      "id": "f-6a4b53e3fc",
+      "severity": "critical",
+      "stage": "exec",
+      "title": "Documented command fails: `python run_analysis.py`"
+    }
+  ],
+  "inconclusive": [],
+  "packages": 6,
+  "run": {
+    "adapter": "python",
+    "language_version": "3.13",
+    "languages": {
+      "Python": 2
+    },
+    "license": null,
+    "tree_sha256": "4e417c8d9e9d331b27926c9053a0d356a64a4f5643ee207c238e8601217f5fd5"
+  },
+  "test_runs": {
+    "kinds": [
+      "suite",
+      "suite"
+    ],
+    "rows": [],
+    "runs": [
+      "e0017",
+      "e0018"
+    ],
+    "total": 1
+  },
+  "tests": {
+    "errors": 0,
+    "failed": 0,
+    "failures": [],
+    "passed": 1,
+    "skipped": 0,
+    "total": 1
+  },
+  "verdict": "FAIL"
+}
