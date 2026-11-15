@@ -16,7 +16,7 @@ from rerunnable.adapters.base import (
     TestPlan,
     TestSummary,
 )
-from rerunnable.adapters.python import deps, detect, diagnose, entry, env, tests
+from rerunnable.adapters.python import deps, detect, diagnose, entry, env, signals, tests
 from rerunnable.findings import Category, Severity
 
 VERSION = "0.3.0"
@@ -103,4 +103,4 @@ class PythonAdapter:
         return [entry.classify(c, det) for c in cands]
 
     def signals(self, det: Detection, repo: Path, scan: Path) -> Signals:
-        return Signals()
+        return signals.read(scan)

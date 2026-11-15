@@ -129,3 +129,125 @@ def test_trace_survives_exit_code(tmp_path: Path) -> None:
     )
     assert p.returncode == 3
     assert "csv" in json.loads(out.read_text())["modules"]
+
+
+def signals(root: Path) -> dict[str, object]:
+    out = scan.scan(str(root))
+    return {"random": out["random"], "seeds": out["seeds"], "paths": out["paths"]}
+
+
+def calls(root: Path) -> set[tuple[str, str]]:
+    return {(x["lib"], x["call"]) for x in scan.scan(str(root))["random"]}
+
+
+def test_random_draws_with_aliases(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "a.py": """
+import random
+import numpy as np
+from numpy import random as npr
+from random import shuffle
+import torch
+import tensorflow as tf
+x = random.random()
+shuffle([1, 2])
+np.random.rand(3)
+npr.normal()
+rng = np.random.default_rng()
+ok = np.random.default_rng(42)
+r = random.Random()
+r2 = random.Random(1)
+torch.randn(2)
+tf.random.uniform((2,))
+""",
+        },
+    )
+    assert calls(tmp_path) == {
+        ("random", "random.random"),
+        ("random", "random.shuffle"),
+        ("numpy", "numpy.random.rand"),
+        ("numpy", "numpy.random.normal"),
+        ("numpy", "numpy.random.default_rng"),
+        ("random", "random.Random"),
+        ("torch", "torch.randn"),
+        ("tensorflow", "tensorflow.random.uniform"),
+    }
+
+
+def test_sklearn_and_jax(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "m.py": """
+import time
+import jax
+from sklearn.model_selection import train_test_split, KFold
+from sklearn.ensemble import RandomForestClassifier
+from sklearn import cluster
+train_test_split([1], [2])
+train_test_split([1], [2], random_state=0)
+train_test_split([1], [2], random_state=None)
+KFold(5)
+KFold(5, shuffle=True)
+RandomForestClassifier(n_estimators=10)
+cluster.KMeans(3, random_state=1)
+k1 = jax.random.PRNGKey(0)
+k2 = jax.random.PRNGKey(int(time.time()))
+""",
+        },
+    )
+    got = sorted((x["call"], x["line"]) for x in scan.scan(str(tmp_path))["random"])
+    assert got == [
+        ("jax.random.PRNGKey", 15),
+        ("sklearn.ensemble.RandomForestClassifier", 12),
+        ("sklearn.model_selection.KFold", 11),
+        ("sklearn.model_selection.train_test_split", 7),
+        ("sklearn.model_selection.train_test_split", 9),
+    ]
+
+
+def test_seeds(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "a.py": "import random\nimport numpy as np\nrandom.seed(0)\nnp.random.seed()\n",
+            "tests/conftest.py": "import torch\ntorch.manual_seed(1)\n",
+        },
+    )
+    assert scan.scan(str(tmp_path))["seeds"] == ["random", "torch"]
+
+
+def test_random_test_flag(tmp_path: Path) -> None:
+    write(tmp_path, {"tests/test_x.py": "import random\nassert random.random() < 2\n"})
+    (x,) = scan.scan(str(tmp_path))["random"]
+    assert x["test"] is True and x["path"] == "tests/test_x.py"
+
+
+def test_paths(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "a.py": '''"""Reads /home/me/docs as an example."""
+DATA = "/Users/alice/data/input.csv"
+OUT = f"/scratch/{1}/out"
+WIN = "C:\\\\Users\\\\bob\\\\x.csv"
+OK = ["/tmp/x", "/usr/lib", "https://example.com/home/x", "relative/home/x"]
+''',
+            "tests/test_a.py": 'P = "/home/ci/data"\n',
+        },
+    )
+    got = [(x["value"], x["line"], x["test"]) for x in scan.scan(str(tmp_path))["paths"]]
+    assert got == [
+        ("/Users/alice/data/input.csv", 2, False),
+        ("/scratch/", 3, False),
+        ("C:\\Users\\bob\\x.csv", 4, False),
+        ("/home/ci/data", 1, True),
+    ]
+
+
+def test_scan_parses_on_oldest_supported() -> None:
+    import ast
+
+    ast.parse((SRC / "scan.py").read_text(), feature_version=(3, 10))

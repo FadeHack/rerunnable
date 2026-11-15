@@ -21,6 +21,7 @@ from rerunnable.intake import MAX_BYTES, IntakeError, intake
 from rerunnable.report import Report, RunMeta, build, write
 from rerunnable.runner import repeat_tests, run_tests
 from rerunnable.sandbox import Limits, Sandbox
+from rerunnable.signals import audit as signal_rules
 
 Progress = Callable[[str, str], None]
 SCAN_TIMEOUT = 300
@@ -190,6 +191,8 @@ def stages(
             extra["dependencies"] = rows
             on("deps", f"{len(rows)} packages compared")
 
+        static(ad, det, it.path, scan_path, out)
+
         on("exec", "running documented commands")
         ex = run_entry_points(sb, ad, det, it.path, plan.env, probe.noise, opts.runs)
         out.extend(ex.outcome)
@@ -248,3 +251,17 @@ def dependencies(
         out.findings[:] = keep
     out.extend(r.outcome)
     return r.rows
+
+
+def static(ad: Adapter, det: Detection, repo: Path, scan: Path, out: Outcome) -> None:
+    """Randomness and path findings from the import scan."""
+    if not scan.is_file():
+        return
+    eid = scan.parent.name
+    try:
+        sig = ad.signals(det, repo, scan)
+    except Exception as ex:  # noqa: BLE001
+        why = f"could not read static signals: {ex}"
+        out.inconclusive.append(Inconclusive(item="randomness", reason=why, evidence=[eid]))
+        return
+    out.extend(signal_rules(sig, [eid]))
