@@ -13,13 +13,14 @@ from rerunnable import __version__
 from rerunnable.config import LLMConfig
 
 Messages = list[dict[str, str]]
+Schema = tuple[str, dict[str, Any]]
 Opener = Callable[..., Any]
 
 RETRY = {408, 409, 429, 500, 502, 503, 504}
 BACKOFF = 2.0
 MAX_WAIT = 60.0
 AGENT = f"rerunnable/{__version__}"
-REJECTED = "json_validate_failed"
+REJECTED = {"json_validate_failed", "tool_use_failed"}
 THINK = re.compile(r"<think>(.*?)(?:</think>|$)", re.S)
 
 
@@ -41,12 +42,12 @@ class Reply:
 
 
 def rejection(body: str) -> str | None:
-    """The failed generation when the server rejected a reply against the schema."""
+    """The failed generation when the server refused the reply: off schema, or a tool call."""
     try:
         err = json.loads(body).get("error") or {}
     except (ValueError, AttributeError):
         return None
-    if not isinstance(err, dict) or err.get("code") != REJECTED:
+    if not isinstance(err, dict) or err.get("code") not in REJECTED:
         return None
     gen = err.get("failed_generation")
     return gen if isinstance(gen, str) else ""
@@ -63,9 +64,9 @@ class LLMError(Exception):
 class Provider(Protocol):
     model: str
 
-    def params(self) -> dict[str, Any]: ...
+    def params(self, schema: Schema | None = None) -> dict[str, Any]: ...
 
-    def chat(self, messages: Messages) -> Reply: ...
+    def chat(self, messages: Messages, schema: Schema | None = None) -> Reply: ...
 
 
 def split_thinking(text: str) -> tuple[str, str | None]:
@@ -99,8 +100,11 @@ class OpenAICompat:
         self.sleep = sleep
         self.last: float | None = None
 
-    def params(self) -> dict[str, Any]:
-        """The request body without messages. Also the model part of the cache key."""
+    def params(self, schema: Schema | None = None) -> dict[str, Any]:
+        """The request body without messages. Also the model part of the cache key.
+
+        The schema is sent only in schema mode; our own validation runs either way.
+        """
         c = self.cfg
         p: dict[str, Any] = {"model": c.model, "max_tokens": c.max_tokens, "stream": False}
         if c.temperature is not None:
@@ -111,7 +115,13 @@ class OpenAICompat:
             p["seed"] = c.seed
         if c.reasoning_effort is not None:
             p["reasoning_effort"] = c.reasoning_effort
-        if c.json_mode:
+        if c.json_mode == "schema" and schema:
+            name, doc = schema
+            p["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": name, "strict": True, "schema": doc},
+            }
+        elif c.json_mode != "off":
             p["response_format"] = {"type": "json_object"}
         return p
 
@@ -126,8 +136,8 @@ class OpenAICompat:
     def clean(self, text: str) -> str:
         return text.replace(self.cfg.api_key, "***")
 
-    def chat(self, messages: Messages) -> Reply:
-        data = json.dumps({**self.params(), "messages": messages}).encode()
+    def chat(self, messages: Messages, schema: Schema | None = None) -> Reply:
+        data = json.dumps({**self.params(schema), "messages": messages}).encode()
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.cfg.api_key}",

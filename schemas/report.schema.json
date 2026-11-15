@@ -558,6 +558,16 @@
     "LLMTrace": {
       "additionalProperties": false,
       "properties": {
+        "attempts": {
+          "default": 1,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "cached": {
+          "default": false,
+          "title": "Cached",
+          "type": "boolean"
+        },
         "model": {
           "title": "Model",
           "type": "string"
@@ -565,6 +575,11 @@
         "prompt_version": {
           "title": "Prompt Version",
           "type": "string"
+        },
+        "valid": {
+          "default": true,
+          "title": "Valid",
+          "type": "boolean"
         }
       },
       "required": [

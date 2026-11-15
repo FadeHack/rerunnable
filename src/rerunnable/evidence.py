@@ -20,6 +20,9 @@ class LLMTrace(BaseModel):
 
     model: str
     prompt_version: str
+    cached: bool = False
+    attempts: int = 1
+    valid: bool = True
 
 
 class Evidence(BaseModel):

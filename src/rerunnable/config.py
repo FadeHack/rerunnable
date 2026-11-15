@@ -10,6 +10,7 @@ MODEL = "RERUNNABLE_LLM_MODEL"
 PREFIX = "RERUNNABLE_"
 ENV_FILE = ".env"
 WORD = re.compile(r"^[a-z]+$")
+JSON_MODES = ("off", "object", "schema")
 
 T = TypeVar("T")
 
@@ -24,7 +25,7 @@ class LLMConfig:
     max_tokens: int = 8192
     rpm: float = 10
     seed: int | None = None
-    json_mode: bool = False
+    json_mode: str = "off"
     timeout: float = 120
     tries: int = 4
     reasoning_effort: str | None = None
@@ -37,6 +38,14 @@ def flag(s: str) -> bool:
     if v in ("0", "false", "no", "off"):
         return False
     raise ValueError(s)
+
+
+def json_mode(s: str) -> str:
+    """off, object (any JSON object) or schema (strict schema). Yes and no also work."""
+    v = s.lower()
+    if v in JSON_MODES:
+        return v
+    return "object" if flag(v) else "off"
 
 
 def setting(
@@ -70,7 +79,7 @@ def llm_config(env: Mapping[str, str]) -> LLMConfig | None:
         "max_tokens": setting(env, "MAX_TOKENS", int, lambda v: v > 0),
         "rpm": setting(env, "RPM", float, lambda v: v > 0),
         "seed": setting(env, "SEED", int, lambda v: True),
-        "json_mode": setting(env, "JSON_MODE", flag, lambda v: True),
+        "json_mode": setting(env, "JSON_MODE", json_mode, lambda v: True),
         "timeout": setting(env, "TIMEOUT", float, lambda v: v > 0),
         "tries": setting(env, "TRIES", int, lambda v: v >= 1),
         "reasoning_effort": setting(env, "REASONING_EFFORT", str, lambda v: bool(WORD.match(v))),

@@ -127,3 +127,13 @@ def test_no_temp_files_left(tmp_path: Path) -> None:
 def test_default_root() -> None:
     assert default_root({"HOME": "/h"}) == Path("/h/.cache/rerunnable/llm")
     assert default_root({"HOME": "/h", "XDG_CACHE_HOME": "/x"}) == Path("/x/rerunnable/llm")
+
+
+def test_schema_is_part_of_the_key(tmp_path: Path) -> None:
+    c = wrap(tmp_path, [Reply("a", "stop", "m"), Reply("b", "stop", "m")])
+    schema = ("answer", {"type": "object"})
+    assert c.chat(MSGS).text == "a"
+    assert c.chat(MSGS, schema).text == "b"
+    assert isinstance(c.inner, FakeProvider)
+    assert c.inner.schemas == [None, schema]
+    assert c.chat(MSGS, schema).cached

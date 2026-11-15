@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from rerunnable.llm.provider import LLMError, Messages, Provider, Reply
+from rerunnable.llm.provider import LLMError, Messages, Provider, Reply, Schema
 
 FIELDS = {f.name for f in dataclasses.fields(Reply)} - {"cached"}
 
@@ -70,11 +70,11 @@ class Cached:
         self.misses = 0
         self.used: list[str] = []
 
-    def params(self) -> dict[str, Any]:
-        return self.inner.params()
+    def params(self, schema: Schema | None = None) -> dict[str, Any]:
+        return self.inner.params(schema)
 
-    def chat(self, messages: Messages) -> Reply:
-        params = self.params()
+    def chat(self, messages: Messages, schema: Schema | None = None) -> Reply:
+        params = self.params(schema)
         k = key(params, messages)
         hit = self.cache.get(k, params, messages)
         if hit is not None:
@@ -84,7 +84,7 @@ class Cached:
         if self.offline:
             raise LLMError(f"no cached reply for request {k[:12]} (offline)", attempts=0)
         self.misses += 1
-        reply = self.inner.chat(messages)
+        reply = self.inner.chat(messages, schema)
         self.cache.put(k, params, messages, reply)
         self.mark(k)
         return reply

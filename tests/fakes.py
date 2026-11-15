@@ -3,7 +3,7 @@ from pathlib import Path
 from rerunnable.adapters.base import Image
 from rerunnable.commands import now
 from rerunnable.evidence import Evidence, Store
-from rerunnable.llm.provider import LLMError, Messages, Reply
+from rerunnable.llm.provider import LLMError, Messages, Reply, Schema
 from rerunnable.sandbox import Limits, Phase, Sandbox
 
 
@@ -71,12 +71,17 @@ class FakeProvider:
         self.model = model
         self.replies = list(replies)
         self.calls: list[Messages] = []
+        self.schemas: list[Schema | None] = []
 
-    def params(self) -> dict[str, object]:
-        return {"model": self.model, "max_tokens": 8192, "stream": False}
+    def params(self, schema: Schema | None = None) -> dict[str, object]:
+        p: dict[str, object] = {"model": self.model, "max_tokens": 8192, "stream": False}
+        if schema:
+            p["schema"] = schema[0]
+        return p
 
-    def chat(self, messages: Messages) -> Reply:
+    def chat(self, messages: Messages, schema: Schema | None = None) -> Reply:
         self.calls.append(messages)
+        self.schemas.append(schema)
         if not self.replies:
             raise AssertionError("no scripted reply left")
         r = self.replies.pop(0)

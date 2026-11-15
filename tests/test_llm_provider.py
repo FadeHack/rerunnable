@@ -119,7 +119,7 @@ def test_optional_params_sent_only_when_set() -> None:
         temperature=1.0,
         top_p=0.95,
         seed=7,
-        json_mode=True,
+        json_mode="object",
     )
     s = Server(body())
     p, _ = make(s, cfg)
@@ -312,9 +312,51 @@ def test_schema_rejection_is_an_invalid_reply() -> None:
     assert len(s.requests) == 1
 
 
+def test_refused_tool_call_is_an_invalid_reply() -> None:
+    err = {
+        "error": {
+            "message": "Tool choice is none, but model called a tool",
+            "code": "tool_use_failed",
+            "failed_generation": '{"name": "repo.list", "arguments": {"path": "."}}',
+        }
+    }
+    s = Server(http_error(400, json.dumps(err)))
+    r = make(s)[0].chat(MSGS)
+    assert r.rejected
+    assert "repo.list" in r.text
+
+
 def test_other_400_is_still_an_error() -> None:
     err = {"error": {"message": "bad", "code": "invalid_value"}}
     s = Server(http_error(400, json.dumps(err)))
     p, _ = make(s)
     with pytest.raises(LLMError):
         p.chat(MSGS)
+
+
+ANSWER = {"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]}
+
+
+def test_schema_mode_sends_strict_schema() -> None:
+    cfg = LLMConfig(CFG.base_url, KEY, CFG.model, rpm=CFG.rpm, json_mode="schema")
+    s = Server(body())
+    p, _ = make(s, cfg)
+    p.chat(MSGS, ("answer", ANSWER))
+    fmt = s.sent()["response_format"]
+    assert fmt == {
+        "type": "json_schema",
+        "json_schema": {"name": "answer", "strict": True, "schema": ANSWER},
+    }
+    assert p.params(("answer", ANSWER))["response_format"] == fmt
+
+
+def test_schema_mode_without_schema_falls_back_to_object() -> None:
+    cfg = LLMConfig(CFG.base_url, KEY, CFG.model, rpm=CFG.rpm, json_mode="schema")
+    assert make(Server(), cfg)[0].params()["response_format"] == {"type": "json_object"}
+
+
+def test_schema_ignored_unless_schema_mode() -> None:
+    s = Server(body())
+    p, _ = make(s)
+    p.chat(MSGS, ("answer", ANSWER))
+    assert "response_format" not in s.sent()

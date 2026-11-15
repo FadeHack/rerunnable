@@ -20,7 +20,7 @@ def test_defaults() -> None:
     assert cfg.seed is None
     assert cfg.max_tokens == 8192
     assert cfg.rpm == 10
-    assert cfg.json_mode is False
+    assert cfg.json_mode == "off"
     assert cfg.timeout == 120
     assert cfg.tries == 4
     assert cfg.reasoning_effort is None
@@ -34,7 +34,7 @@ def test_model_settings() -> None:
         "RERUNNABLE_LLM_MAX_TOKENS": "16384",
         "RERUNNABLE_LLM_RPM": "35",
         "RERUNNABLE_LLM_SEED": "7",
-        "RERUNNABLE_LLM_JSON_MODE": "yes",
+        "RERUNNABLE_LLM_JSON_MODE": "schema",
         "RERUNNABLE_LLM_TIMEOUT": "60",
         "RERUNNABLE_LLM_TRIES": "2",
         "RERUNNABLE_LLM_REASONING_EFFORT": "low",
@@ -49,7 +49,7 @@ def test_model_settings() -> None:
         max_tokens=16384,
         rpm=35,
         seed=7,
-        json_mode=True,
+        json_mode="schema",
         timeout=60,
         tries=2,
         reasoning_effort="low",
@@ -67,6 +67,7 @@ def test_model_settings() -> None:
         ("RERUNNABLE_LLM_RPM", "-1"),
         ("RERUNNABLE_LLM_SEED", "1.5"),
         ("RERUNNABLE_LLM_JSON_MODE", "maybe"),
+        ("RERUNNABLE_LLM_JSON_MODE", "strict"),
         ("RERUNNABLE_LLM_TRIES", "0"),
         ("RERUNNABLE_LLM_REASONING_EFFORT", "very low"),
     ],
@@ -74,6 +75,16 @@ def test_model_settings() -> None:
 def test_bad_setting(name: str, value: str) -> None:
     with pytest.raises(ValueError, match=name):
         llm_config({**ENV, name: value})
+
+
+@pytest.mark.parametrize(
+    "raw,mode",
+    [("off", "off"), ("no", "off"), ("object", "object"), ("yes", "object"), ("schema", "schema")],
+)
+def test_json_mode(raw: str, mode: str) -> None:
+    cfg = llm_config({**ENV, "RERUNNABLE_LLM_JSON_MODE": raw})
+    assert cfg is not None
+    assert cfg.json_mode == mode
 
 
 def test_settings_without_endpoint_are_ignored() -> None:
