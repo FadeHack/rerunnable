@@ -1,0 +1,105 @@
+"""Replies stored on disk by request, so a repeated call never reaches the network."""
+
+import dataclasses
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from rerunnable.llm.provider import LLMError, Messages, Provider, Reply
+
+FIELDS = {f.name for f in dataclasses.fields(Reply)} - {"cached"}
+
+
+def key(params: dict[str, Any], messages: Messages) -> str:
+    doc = {"params": params, "messages": messages}
+    raw = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def default_root(env: Mapping[str, str]) -> Path:
+    base = env.get("XDG_CACHE_HOME") or str(Path(env.get("HOME", "~")) / ".cache")
+    return Path(base).expanduser() / "rerunnable" / "llm"
+
+
+class Cache:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def path(self, k: str) -> Path:
+        return self.root / f"{k}.json"
+
+    def get(self, k: str, params: dict[str, Any], messages: Messages) -> Reply | None:
+        try:
+            doc = json.loads(self.path(k).read_text())
+            if doc["params"] != params or doc["messages"] != messages:
+                return None
+            data = {n: v for n, v in doc["reply"].items() if n in FIELDS}
+            return Reply(**data, cached=True)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+    def put(self, k: str, params: dict[str, Any], messages: Messages, reply: Reply) -> None:
+        data = dataclasses.asdict(reply)
+        del data["cached"]
+        doc = {"key": k, "params": params, "messages": messages, "reply": data}
+        self.root.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.root, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(doc, f, indent=2, ensure_ascii=False)
+            os.replace(tmp, self.path(k))
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+
+
+class Cached:
+    """A provider that answers from the cache first. Offline, a miss is an error."""
+
+    def __init__(self, inner: Provider, cache: Cache, offline: bool = False) -> None:
+        self.inner = inner
+        self.model = inner.model
+        self.cache = cache
+        self.offline = offline
+        self.hits = 0
+        self.misses = 0
+        self.used: list[str] = []
+
+    def params(self) -> dict[str, Any]:
+        return self.inner.params()
+
+    def chat(self, messages: Messages) -> Reply:
+        params = self.params()
+        k = key(params, messages)
+        hit = self.cache.get(k, params, messages)
+        if hit is not None:
+            self.hits += 1
+            self.mark(k)
+            return hit
+        if self.offline:
+            raise LLMError(f"no cached reply for request {k[:12]} (offline)", attempts=0)
+        self.misses += 1
+        reply = self.inner.chat(messages)
+        self.cache.put(k, params, messages, reply)
+        self.mark(k)
+        return reply
+
+    def mark(self, k: str) -> None:
+        if k not in self.used:
+            self.used.append(k)
+
+    def save(self, dest: Path) -> int:
+        """Copies the entries this run used into dest. Returns how many."""
+        dest.mkdir(parents=True, exist_ok=True)
+        n = 0
+        for k in self.used:
+            src = self.cache.path(k)
+            if src.is_file():
+                shutil.copyfile(src, dest / src.name)
+                n += 1
+        return n

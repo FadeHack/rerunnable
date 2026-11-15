@@ -3,6 +3,7 @@ from pathlib import Path
 from rerunnable.adapters.base import Image
 from rerunnable.commands import now
 from rerunnable.evidence import Evidence, Store
+from rerunnable.llm.provider import LLMError, Messages, Reply
 from rerunnable.sandbox import Limits, Phase, Sandbox
 
 
@@ -61,3 +62,24 @@ class FakeSandbox(Sandbox):
             stderr=b"boom\n" if code else b"",
             note=note,
         )
+
+
+class FakeProvider:
+    """Hands out scripted replies in order and records each message list."""
+
+    def __init__(self, replies: list[Reply | LLMError], model: str = "m") -> None:
+        self.model = model
+        self.replies = list(replies)
+        self.calls: list[Messages] = []
+
+    def params(self) -> dict[str, object]:
+        return {"model": self.model, "max_tokens": 8192, "stream": False}
+
+    def chat(self, messages: Messages) -> Reply:
+        self.calls.append(messages)
+        if not self.replies:
+            raise AssertionError("no scripted reply left")
+        r = self.replies.pop(0)
+        if isinstance(r, LLMError):
+            raise r
+        return r

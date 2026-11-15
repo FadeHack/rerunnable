@@ -33,6 +33,7 @@ class Reply:
     reasoning_tokens: int | None = None
     attempts: int = 1
     rejected: bool = False
+    cached: bool = False
 
     @property
     def truncated(self) -> bool:
