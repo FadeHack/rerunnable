@@ -1,0 +1,40 @@
+"""Report rows for execution and determinism, shared by the stages and the report."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+Status = Literal[
+    "identical", "within_tolerance", "equal_after_masking", "differs", "only_in_one_run"
+]
+ORDER: list[Status] = [
+    "identical",
+    "within_tolerance",
+    "equal_after_masking",
+    "differs",
+    "only_in_one_run",
+]
+
+
+class ExecRow(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    command: str
+    source: str
+    line: int
+    action: Literal["run", "skip"]
+    reason: str | None = None
+    argv: list[str] = []
+    runs: list[str] = []
+    exit_codes: list[int | None] = []
+    status: Literal["ok", "failed", "inconclusive", "skipped"]
+
+
+class DetRow(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    command: str
+    path: str
+    rule: str
+    status: Status
+    detail: str = ""

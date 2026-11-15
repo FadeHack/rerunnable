@@ -2,6 +2,7 @@
   "checks_not_run": [
     "dependencies",
     "determinism",
+    "entry_points",
     "tests"
   ],
   "checks_run": [

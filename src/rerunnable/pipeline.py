@@ -11,9 +11,11 @@ from typing import Any
 from rerunnable import __version__, commands
 from rerunnable import deps as dep_rules
 from rerunnable.adapters.base import Adapter, Detection, ProbePlan
+from rerunnable.determinism import determinism
 from rerunnable.discovery import discover
 from rerunnable.envbuild import build as build_env
 from rerunnable.evidence import Store
+from rerunnable.execute import run_entry_points
 from rerunnable.findings import Category, Inconclusive, Outcome, make
 from rerunnable.intake import MAX_BYTES, IntakeError, intake
 from rerunnable.report import Report, RunMeta, build, write
@@ -187,6 +189,20 @@ def stages(
         if rows is not None:
             extra["dependencies"] = rows
             on("deps", f"{len(rows)} packages compared")
+
+        on("exec", "running documented commands")
+        ex = run_entry_points(sb, ad, det, it.path, plan.env, probe.noise, opts.runs)
+        out.extend(ex.outcome)
+        extra["execution"] = ex.rows
+        ran = sum(1 for r in ex.rows if r.action == "run")
+        on("exec", f"{ran} of {len(ex.rows)} commands run")
+
+        causes = [f for f in out.findings if f.category == Category.UNSEEDED_RANDOMNESS]
+        dout, drows = determinism(ex.rows, store.root, causes=causes)
+        out.extend(dout)
+        extra["determinism"] = drows
+        bad = sum(1 for r in drows if r.status in {"differs", "only_in_one_run"})
+        on("determinism", f"{len(drows)} outputs compared, {bad} differ")
     finally:
         sb.cleanup()
     return extra

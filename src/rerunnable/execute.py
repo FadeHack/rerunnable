@@ -2,30 +2,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
-
 from rerunnable import readme
 from rerunnable.adapters.base import Adapter, Detection
 from rerunnable.envbuild import limit_finding, log_text, tail
 from rerunnable.findings import Category, Inconclusive, Outcome, make
+from rerunnable.rows import ExecRow
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
 STAGE = "exec"
 MAX_RUN = 5
-
-
-class ExecRow(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    command: str
-    source: str
-    line: int
-    action: Literal["run", "skip"]
-    reason: str | None = None
-    argv: list[str] = []
-    runs: list[str] = []
-    exit_codes: list[int | None] = []
-    status: Literal["ok", "failed", "inconclusive", "skipped"]
 
 
 @dataclass

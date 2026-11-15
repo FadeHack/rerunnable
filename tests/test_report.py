@@ -37,7 +37,7 @@ def test_build_sets_verdict(tmp_path: Path) -> None:
     fs = [make(Category.INSTALL_FAILED, "t", "d", [e.id], stage="env")]
     r = build(meta(), fs, [], s.records, checks_run=["install"])
     assert r.verdict == Verdict.FAIL
-    assert r.checks_not_run == ["dependencies", "determinism", "tests"]
+    assert r.checks_not_run == ["dependencies", "determinism", "entry_points", "tests"]
 
 
 def test_build_rejects_unknown_evidence(tmp_path: Path) -> None:
@@ -64,7 +64,7 @@ def test_write_is_deterministic(tmp_path: Path) -> None:
     first = (tmp_path / "report.json").read_bytes()
     write(load_report(tmp_path), tmp_path)
     assert (tmp_path / "report.json").read_bytes() == first
-    assert json.loads(first)["schema_version"] == "0.2"
+    assert json.loads(first)["schema_version"] == "0.3"
     assert [x["category"] for x in json.loads(first)["findings"]] == [
         "install_failed",
         "tests_not_found",

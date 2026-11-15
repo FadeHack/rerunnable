@@ -9,10 +9,11 @@ from rerunnable.adapters.base import TestSummary
 from rerunnable.deps import DepRow
 from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Finding, Inconclusive, Verdict, verdict
+from rerunnable.rows import DetRow, ExecRow
 
-SCHEMA_VERSION = "0.2"
+SCHEMA_VERSION = "0.3"
 FILE = "report.json"
-CHECKS = ["dependencies", "determinism", "install", "tests"]
+CHECKS = ["dependencies", "determinism", "entry_points", "install", "tests"]
 
 
 class MissingEvidence(Exception):
@@ -67,6 +68,8 @@ class Report(BaseModel):
     discovery: dict[str, Any] | None = None
     tests: TestSummary | None = None
     dependencies: list[DepRow] | None = None
+    execution: list[ExecRow] | None = None
+    determinism: list[DetRow] | None = None
     evidence: list[Evidence]
     summary: str | None = None
 
@@ -82,6 +85,8 @@ def build(
     discovery: dict[str, Any] | None = None,
     tests: TestSummary | None = None,
     dependencies: list[DepRow] | None = None,
+    execution: list[ExecRow] | None = None,
+    determinism: list[DetRow] | None = None,
 ) -> Report:
     known = {e.id for e in evidence}
     refs = [(f.id, f.evidence) for f in findings]
@@ -103,6 +108,8 @@ def build(
         discovery=discovery,
         tests=tests,
         dependencies=dependencies,
+        execution=execution,
+        determinism=determinism,
         evidence=evidence,
     )
 

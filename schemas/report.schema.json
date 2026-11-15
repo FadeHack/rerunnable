@@ -92,6 +92,47 @@
       "title": "DepRow",
       "type": "object"
     },
+    "DetRow": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "detail": {
+          "default": "",
+          "title": "Detail",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "identical",
+            "within_tolerance",
+            "equal_after_masking",
+            "differs",
+            "only_in_one_run"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "path",
+        "rule",
+        "status"
+      ],
+      "title": "DetRow",
+      "type": "object"
+    },
     "Environment": {
       "additionalProperties": false,
       "properties": {
@@ -271,6 +312,93 @@
         "tool_version"
       ],
       "title": "Evidence",
+      "type": "object"
+    },
+    "ExecRow": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "run",
+            "skip"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "argv": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Argv",
+          "type": "array"
+        },
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "exit_codes": {
+          "default": [],
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Exit Codes",
+          "type": "array"
+        },
+        "line": {
+          "title": "Line",
+          "type": "integer"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "runs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Runs",
+          "type": "array"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "failed",
+            "inconclusive",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "source",
+        "line",
+        "action",
+        "status"
+      ],
+      "title": "ExecRow",
       "type": "object"
     },
     "FileRef": {
@@ -688,6 +816,21 @@
       "default": null,
       "title": "Dependencies"
     },
+    "determinism": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/DetRow"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Determinism"
+    },
     "discovery": {
       "anyOf": [
         {
@@ -719,6 +862,21 @@
       "title": "Evidence",
       "type": "array"
     },
+    "execution": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ExecRow"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Execution"
+    },
     "findings": {
       "items": {
         "$ref": "#/$defs/Finding"
@@ -737,7 +895,7 @@
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.2",
+      "default": "0.3",
       "title": "Schema Version",
       "type": "string"
     },
