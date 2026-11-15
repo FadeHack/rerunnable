@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "train.py",
+        "--epochs",
+        "10",
+        "--lr",
+        "0.1"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

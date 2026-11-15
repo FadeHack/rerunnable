@@ -1,0 +1,28 @@
+{
+  "steps": [
+    {
+      "kind": "install",
+      "argv": [
+        "pip",
+        "install",
+        "-e",
+        "."
+      ],
+      "file": "README.rst",
+      "line": 8
+    },
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "-m",
+        "genepanel",
+        "run",
+        "--config",
+        "config.yaml"
+      ],
+      "file": "README.rst",
+      "line": 14
+    }
+  ]
+}

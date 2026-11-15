@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "-m",
+        "survey.cli",
+        "--config",
+        "configs/base.yaml"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

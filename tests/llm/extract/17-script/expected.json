@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "bash",
+        "scripts/run_all.sh"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

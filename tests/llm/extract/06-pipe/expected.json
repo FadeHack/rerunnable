@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "plot.py"
+      ],
+      "file": "README.md",
+      "line": 5
+    }
+  ]
+}

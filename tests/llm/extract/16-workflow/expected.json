@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "snakemake",
+        "--cores",
+        "1"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

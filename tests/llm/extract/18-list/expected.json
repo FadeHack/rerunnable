@@ -1,0 +1,33 @@
+{
+  "steps": [
+    {
+      "kind": "install",
+      "argv": [
+        "pip",
+        "install",
+        "."
+      ],
+      "file": "README.md",
+      "line": 3
+    },
+    {
+      "kind": "data",
+      "argv": [
+        "python",
+        "scripts/fetch.py"
+      ],
+      "file": "README.md",
+      "line": 4
+    },
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "-m",
+        "repro"
+      ],
+      "file": "README.md",
+      "line": 5
+    }
+  ]
+}

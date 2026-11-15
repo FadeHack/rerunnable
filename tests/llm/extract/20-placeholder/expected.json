@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "run.py",
+        "--data",
+        "<path-to-data>"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

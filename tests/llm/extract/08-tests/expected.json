@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "kind": "test",
+      "argv": [
+        "pytest",
+        "-q"
+      ],
+      "file": "README.md",
+      "line": 6
+    },
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "tables.py"
+      ],
+      "file": "README.md",
+      "line": 12
+    }
+  ]
+}

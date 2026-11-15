@@ -1,0 +1,23 @@
+{
+  "steps": [
+    {
+      "kind": "install",
+      "argv": [
+        "pip",
+        "install",
+        "."
+      ],
+      "file": "README.md",
+      "line": 5
+    },
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "analyze.py"
+      ],
+      "file": "README.md",
+      "line": 5
+    }
+  ]
+}

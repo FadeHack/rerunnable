@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "jupyter",
+        "nbconvert",
+        "--to",
+        "notebook",
+        "--execute",
+        "paper.ipynb"
+      ],
+      "file": "README.md",
+      "line": 6
+    }
+  ]
+}

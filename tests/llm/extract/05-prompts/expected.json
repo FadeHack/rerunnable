@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "run.py",
+        "--n",
+        "3"
+      ],
+      "file": "README.md",
+      "line": 4
+    },
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "summarize.py"
+      ],
+      "file": "README.md",
+      "line": 6
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "count.py"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

@@ -87,12 +87,18 @@ def from_rst(text: str, file: str) -> list[Candidate]:
     return out
 
 
-def read(p: Path, root: Path) -> list[Candidate]:
+def content(p: Path) -> str | None:
     if p.is_symlink() or not p.is_file() or p.stat().st_size > MAX_BYTES:
-        return []
+        return None
     try:
-        text = p.read_text()
+        return p.read_text()
     except UnicodeDecodeError:
+        return None
+
+
+def read(p: Path, root: Path) -> list[Candidate]:
+    text = content(p)
+    if text is None:
         return []
     rel = p.relative_to(root).as_posix()
     if p.suffix.lower() == ".rst":
@@ -100,8 +106,8 @@ def read(p: Path, root: Path) -> list[Candidate]:
     return from_markdown(text, rel)
 
 
-def candidates(repo: Path) -> list[Candidate]:
-    """README files at the root first, then docs one level deep. Repeated lines keep the first."""
+def files(repo: Path) -> list[Path]:
+    """README files at the root first, then docs one level deep."""
     files = []
     for p in sorted(repo.iterdir()):
         if p.name.lower().startswith("readme") and p.suffix.lower() in EXTS:
@@ -109,9 +115,14 @@ def candidates(repo: Path) -> list[Candidate]:
     docs = repo / "docs"
     if docs.is_dir() and not docs.is_symlink():
         files += sorted(p for p in docs.iterdir() if p.suffix.lower() in EXTS - {""})
+    return files
+
+
+def candidates(repo: Path) -> list[Candidate]:
+    """Shell lines from `files(repo)`, in order. Repeated lines keep the first."""
     out = []
     seen = set()
-    for p in files:
+    for p in files(repo):
         for c in read(p, repo):
             if c.text not in seen:
                 seen.add(c.text)

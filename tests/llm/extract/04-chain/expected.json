@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "kind": "install",
+      "argv": [
+        "pip",
+        "install",
+        "-r",
+        "requirements.txt"
+      ],
+      "file": "README.md",
+      "line": 4
+    },
+    {
+      "kind": "run",
+      "argv": [
+        "python",
+        "train.py"
+      ],
+      "file": "README.md",
+      "line": 4
+    }
+  ]
+}

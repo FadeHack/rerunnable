@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {
+      "kind": "run",
+      "argv": [
+        "make",
+        "all"
+      ],
+      "file": "README.md",
+      "line": 6
+    }
+  ]
+}
