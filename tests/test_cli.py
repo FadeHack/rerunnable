@@ -35,6 +35,30 @@ def test_doctor_fail_exits_tool_error(monkeypatch: pytest.MonkeyPatch) -> None:
     assert runner.invoke(cli.app, ["doctor"]).exit_code == 1
 
 
+def test_doctor_reads_env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    seen: dict[str, str] = {}
+
+    def run_all(env: dict[str, str], out: str) -> list[Check]:
+        seen.update(env)
+        return [Check("llm", "ok", "")]
+
+    monkeypatch.setattr(doctor, "run_all", run_all)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RERUNNABLE_LLM_MODEL", "from-shell")
+    (tmp_path / ".env").write_text("RERUNNABLE_LLM_MODEL=from-file\nRERUNNABLE_LLM_RPM=35\n")
+    assert runner.invoke(cli.app, ["doctor"]).exit_code == 0
+    assert seen["RERUNNABLE_LLM_MODEL"] == "from-shell"
+    assert seen["RERUNNABLE_LLM_RPM"] == "35"
+
+
+def test_doctor_bad_env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("oops\n")
+    res = runner.invoke(cli.app, ["doctor"])
+    assert res.exit_code == 2
+    assert "line 1" in res.output
+
+
 def test_doctor_never_prints_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RERUNNABLE_LLM_BASE_URL", "http://127.0.0.1:9/v1")
     monkeypatch.setenv("RERUNNABLE_LLM_API_KEY", "sk-secret-123")

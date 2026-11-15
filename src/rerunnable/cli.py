@@ -5,6 +5,7 @@ import typer
 from rich.console import Console
 
 from rerunnable import __version__, commands, doctor
+from rerunnable.config import ENV_FILE, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
 from rerunnable.intake import MAX_BYTES
@@ -39,12 +40,21 @@ def main(
     pass
 
 
+def load_env() -> dict[str, str]:
+    """The process environment plus RERUNNABLE_* settings from ./.env."""
+    try:
+        return merged_env(os.environ, Path(ENV_FILE))
+    except ValueError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+
+
 @app.command("doctor")
 def doctor_cmd(
     out: str = typer.Option(".", help="Where run output will be written (for the disk check)."),
 ) -> None:
     """Check that Docker, the LLM endpoint, disk, and network are ready."""
-    checks = doctor.run_all(os.environ, out)
+    checks = doctor.run_all(load_env(), out)
     for c in checks:
         typer.echo(f"{MARKS[c.status]:<5} {c.name:<9} {c.detail}")
     if any(c.status == "fail" for c in checks):
