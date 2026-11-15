@@ -102,5 +102,8 @@ class PythonAdapter:
     def entry_points(self, det: Detection, repo: Path, cands: list[Candidate]) -> list[EntryPoint]:
         return [entry.classify(c, det) for c in cands]
 
+    def installs(self, argv: list[str]) -> bool:
+        return entry.installs(argv)
+
     def signals(self, det: Detection, repo: Path, scan: Path) -> Signals:
         return signals.read(scan)

@@ -30,6 +30,10 @@ TESTS = {"pytest", "py.test", "tox", "nox"}
 INSTALL_MODULES = {"pip", "venv", "virtualenv", "build", "ensurepip", "pipx"}
 TEST_MODULES = {"pytest", "unittest", "tox", "nox"}
 VALUE_FLAGS = {"-W", "-X"}
+PIP = re.compile(r"^pip(3(\.\d+)?)?$")
+PIP_READ = {"list", "show", "freeze", "check", "help", "--version", "-V"}
+MANAGERS = {"uv", "poetry", "pdm", "hatch", "pipenv", "conda", "mamba", "micromamba"}
+MANAGERS |= {"pipx", "easy_install"}
 OPERATORS = set("();<>|&")
 
 
@@ -102,3 +106,23 @@ def classify(c: Candidate, det: Detection) -> EntryPoint:
     if head in SETUP:
         return skip("setup step, not an entry point")
     return skip("not a Python entry point")
+
+
+def installs(argv: list[str]) -> bool:
+    """True when argv changes the installed packages or environment."""
+    if not argv:
+        return False
+    head, rest = argv[0], argv[1:]
+    if PIP.match(head):
+        return not rest or rest[0] not in PIP_READ
+    if PYTHON.match(head):
+        if "-m" in rest:
+            i = rest.index("-m")
+            mod = rest[i + 1] if i + 1 < len(rest) else ""
+            if mod == "pip":
+                return installs(["pip", *rest[i + 2 :]])
+            return mod in INSTALL_MODULES
+        return bool(rest) and rest[0] == "setup.py"
+    if head in RUNNERS and rest and rest[0] == "run":
+        return installs(rest[1:])
+    return head in MANAGERS

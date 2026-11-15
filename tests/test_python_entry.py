@@ -111,3 +111,49 @@ def test_detect_reads_scripts(tmp_path: Path) -> None:
     d = A.detect(tmp_path)
     assert d is not None
     assert d.layout["scripts"] == ["d-a", "d-fit"]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["pip", "install", "tabulate"],
+        ["pip3", "install", "-r", "requirements.txt"],
+        ["pip3.12", "uninstall", "-y", "x"],
+        ["python", "-m", "pip", "install", "x"],
+        ["python3.11", "-m", "pip", "download", "x"],
+        ["python", "-m", "ensurepip"],
+        ["python", "setup.py", "install"],
+        ["uv", "pip", "install", "x"],
+        ["uv", "pip", "list"],
+        ["uv", "add", "x"],
+        ["uv", "sync"],
+        ["poetry", "add", "x"],
+        ["poetry", "install"],
+        ["conda", "install", "x"],
+        ["mamba", "create", "-n", "e"],
+        ["pipx", "install", "x"],
+        ["easy_install", "x"],
+        ["uv", "run", "pip", "install", "x"],
+    ],
+)
+def test_installs(argv: list[str]) -> None:
+    assert A.installs(argv)
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["python", "run.py"],
+        ["python", "-c", "import tabulate"],
+        ["pip", "list"],
+        ["pip", "show", "tabulate"],
+        ["pip", "freeze"],
+        ["python", "-m", "pip", "list"],
+        ["uv", "run", "python", "run.py"],
+        ["poetry", "run", "pytest"],
+        ["pytest", "-x"],
+        ["ls"],
+    ],
+)
+def test_does_not_install(argv: list[str]) -> None:
+    assert not A.installs(argv)
