@@ -143,7 +143,11 @@ def repeat_tests(
 
     suites = [set(s1.failures)]
     eids = [first.eid]
+    spent = False
     for _ in range(runs - 1):
+        if sb.left() <= 0:
+            spent = True
+            break
         e = sb.run("exec", plan.argv, env, STAGE)
         s = result_of(sb, adapter, plan.result, e)
         if s is not None:
@@ -158,6 +162,9 @@ def repeat_tests(
         rp = adapter.rerun_tests(det, todo) if todo else None
         if rp is None:
             break
+        if sb.left() <= 0:
+            spent = True
+            break
         e = sb.run("exec", rp.argv, env, STAGE)
         s = result_of(sb, adapter, rp.result, e)
         if s is None:
@@ -167,7 +174,7 @@ def repeat_tests(
             seen[x].append(x in s.failures)
 
     flaky = [x for x, fails in seen.items() if any(fails) and not all(fails)]
-    if not flaky:
+    if not flaky and not spent:
         return first.outcome
     always = [x for x, fails in seen.items() if all(fails)]
     out = Outcome(
@@ -175,6 +182,12 @@ def repeat_tests(
         inconclusive=list(first.outcome.inconclusive),
         checks=list(first.outcome.checks),
     )
+    if spent:
+        why = "run budget spent before the tests could be rerun"
+        out.inconclusive.append(Inconclusive(item="test reruns", reason=why, evidence=eids))
+    if not flaky:
+        out.findings = list(first.outcome.findings)
+        return out
     pattern = [f"{x}: " + ", ".join("fail" if f else "pass" for f in seen[x]) for x in flaky]
     out.findings.append(
         make(

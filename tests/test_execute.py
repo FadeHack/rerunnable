@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 from fakes import FakeSandbox
@@ -103,3 +104,16 @@ def test_nothing_to_run(tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
     assert go(sb, empty).rows == []
+
+
+def test_budget_spent_skips_commands(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {})
+    sb.deadline = time.monotonic() - 1
+    r = go(sb, repo(tmp_path, "python a.py", "python b.py"))
+    assert sb.calls == []
+    assert [row.status for row in r.rows] == ["skipped", "skipped"]
+    assert "budget" in (r.rows[0].reason or "")
+    assert [i.item for i in r.outcome.inconclusive] == [
+        "command `python a.py`",
+        "command `python b.py`",
+    ]

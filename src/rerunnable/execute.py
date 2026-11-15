@@ -43,6 +43,11 @@ def run_entry_points(
         if ep.action == "skip":
             res.rows.append(skipped(c.text, ep.source, ep.line, ep.reason))
             continue
+        if sb.left() <= 0:
+            why = "run budget spent"
+            res.rows.append(skipped(c.text, ep.source, ep.line, why))
+            res.outcome.inconclusive.append(Inconclusive(item=f"command `{c.text}`", reason=why))
+            continue
         if started >= MAX_RUN:
             why = f"over the limit of {MAX_RUN} commands"
             res.rows.append(skipped(c.text, ep.source, ep.line, why))

@@ -126,6 +126,13 @@ class Sandbox:
         self.net: str | None = None
         self.proxy_name = f"rr-{run_id}-proxy"
         self.net_dir = store.root / "net"
+        self.deadline: float | None = None
+
+    def left(self) -> float:
+        """Seconds left in the run budget."""
+        if self.deadline is None:
+            return float("inf")
+        return self.deadline - time.monotonic()
 
     def docker(
         self,
@@ -242,7 +249,7 @@ class Sandbox:
         out = self.store.artifact_dir(eid)
         out.chmod(0o777)
         name = f"rr-{self.run_id}-{eid}"
-        limit = timeout or self.limits.timeout
+        limit = min(timeout or self.limits.timeout, max(self.left(), 1))
         args = self.argv(phase, name, out, env, cmd, capture)
         e, _ = self.docker(stage, args, timeout=limit, eid=eid)
         if timed_out(e):

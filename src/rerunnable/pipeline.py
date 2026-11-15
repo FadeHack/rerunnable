@@ -3,6 +3,7 @@ import platform
 import secrets
 import shutil
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ class Options:
     limits: Limits = Limits()
     max_bytes: int = MAX_BYTES
     runs: int = 2
+    budget: float = 1800
 
 
 def quiet(stage: str, msg: str) -> None:
@@ -102,6 +104,7 @@ def stages(
     meta: dict[str, Any],
     out: Outcome,
 ) -> dict[str, Any]:
+    deadline = time.monotonic() + opts.budget
     on("intake", f"fetching {target}")
     try:
         it = intake(target, opts.ref, store, wc, opts.max_bytes)
@@ -157,6 +160,7 @@ def stages(
 
     ad = d.adapter
     sb = Sandbox(store, run_id, it.path, opts.limits)
+    sb.deadline = deadline
     probe = ad.probe_plan(det, ad.test_plan(det))
     sb.probe = write_probe(store.root / "probe", probe)
     extra: dict[str, Any] = {"discovery": disc}

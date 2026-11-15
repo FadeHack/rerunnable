@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 from fakes import FakeSandbox
@@ -216,3 +217,14 @@ def test_no_first_result_no_repeat(tmp_path: Path) -> None:
     first = run_tests(sb, A, DET, {}, disc(sb))
     out = repeat_tests(sb, A, DET, {}, first, 2)
     assert out == first.outcome
+
+
+def test_budget_spent_stops_repeats(tmp_path: Path) -> None:
+    sb = Seq(tmp_path, [suite(ALL, {0})])
+    first = run_tests(sb, A, DET, {}, disc(sb))
+    sb.deadline = time.monotonic() - 1
+    out = repeat_tests(sb, A, DET, {}, first, 2)
+    assert len(sb.calls) == 1
+    assert [f.category for f in out.findings] == [Category.TESTS_FAIL_AS_IS]
+    (i,) = out.inconclusive
+    assert i.item == "test reruns" and "budget" in i.reason

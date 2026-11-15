@@ -1,3 +1,4 @@
+import time
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -6,6 +7,7 @@ import pytest
 
 from rerunnable import sandbox
 from rerunnable.adapters.base import Image
+from rerunnable.commands import now
 from rerunnable.evidence import Store
 from rerunnable.sandbox import OUTPUTS, Limits, Sandbox, read_outputs, timed_out
 
@@ -194,3 +196,20 @@ def test_capture_outputs(live: Sandbox, monkeypatch: pytest.MonkeyPatch) -> None
     assert len(got["data.txt"].sha256) == 64
     arts = [a.path for a in live.store.records[-1].artifacts]
     assert f"artifacts/{e.id}/files/res/a.csv" in arts
+
+
+def test_timeout_capped_by_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sb = box(tmp_path)
+    sb.image_tag = "img"
+    seen: list[float] = []
+
+    def fake(stage, args, timeout, stdin=None, eid=None):  # type: ignore[no-untyped-def]
+        seen.append(timeout)
+        return sb.store.record(stage, now(), now(), eid=eid, exit_code=0), b""
+
+    monkeypatch.setattr(sb, "docker", fake)
+    sb.run("exec", ["true"], {}, "test", timeout=600)
+    sb.deadline = time.monotonic() + 30
+    sb.run("exec", ["true"], {}, "test", timeout=600)
+    assert seen[0] == 600 and 25 < seen[1] <= 30
+    assert sb.left() <= 30
