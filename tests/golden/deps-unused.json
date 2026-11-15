@@ -46,6 +46,7 @@
       "status": "ok"
     }
   ],
+  "determinism": [],
   "discovery": {
     "found": {
       "conda": [],
@@ -250,6 +251,7 @@
       "stage": "cleanup"
     }
   ],
+  "execution": [],
   "findings": [
     {
       "category": "unused_declared_dependency",
@@ -274,6 +276,18 @@
     },
     "license": null,
     "tree_sha256": "6a73312de010a3111c9b723972c3a7ed4b30b81c0db52f8ef42d09e37049bf2c"
+  },
+  "test_runs": {
+    "kinds": [
+      "suite",
+      "suite"
+    ],
+    "rows": [],
+    "runs": [
+      "e0017",
+      "e0018"
+    ],
+    "total": 1
   },
   "tests": {
     "errors": 0,

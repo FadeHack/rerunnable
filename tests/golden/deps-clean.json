@@ -62,6 +62,7 @@
       "status": "ok"
     }
   ],
+  "determinism": [],
   "discovery": {
     "found": {
       "conda": [],
@@ -266,6 +267,7 @@
       "stage": "cleanup"
     }
   ],
+  "execution": [],
   "findings": [],
   "inconclusive": [],
   "packages": 7,
@@ -277,6 +279,18 @@
     },
     "license": null,
     "tree_sha256": "c0163861508f23460e97ea3600c97b9cbe82f7eabf3d087c96919cebba076cce"
+  },
+  "test_runs": {
+    "kinds": [
+      "suite",
+      "suite"
+    ],
+    "rows": [],
+    "runs": [
+      "e0017",
+      "e0018"
+    ],
+    "total": 2
   },
   "tests": {
     "errors": 0,

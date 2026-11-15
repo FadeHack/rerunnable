@@ -8,6 +8,7 @@
   ],
   "checks_run": [],
   "dependencies": [],
+  "determinism": null,
   "discovery": {
     "generic": {
       "ci": [],
@@ -41,6 +42,7 @@
       "stage": "discovery"
     }
   ],
+  "execution": null,
   "findings": [
     {
       "category": "unsupported_layout",
@@ -72,6 +74,7 @@
     "license": null,
     "tree_sha256": "761b9dd369df650f250178b4aecfbcf5eb0d83c9bce829577b03a8c220ab1825"
   },
+  "test_runs": null,
   "tests": null,
   "verdict": "INCONCLUSIVE"
 }

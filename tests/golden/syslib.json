@@ -9,6 +9,7 @@
     "install"
   ],
   "dependencies": [],
+  "determinism": null,
   "discovery": {
     "found": {
       "conda": [],
@@ -169,6 +170,7 @@
       "stage": "cleanup"
     }
   ],
+  "execution": null,
   "findings": [
     {
       "category": "install_failed",
@@ -203,6 +205,7 @@
     "license": null,
     "tree_sha256": "a0b591a08e218efd539264c65bc1e6691113a569587fe8a7488a54b8393a6011"
   },
+  "test_runs": null,
   "tests": null,
   "verdict": "FAIL"
 }

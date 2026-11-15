@@ -1,9 +1,11 @@
 from dataclasses import dataclass
+from typing import Literal
 
 from rerunnable.adapters.base import Adapter, Detection, TestSummary
 from rerunnable.envbuild import diagnosed, limit_finding, tail
 from rerunnable.evidence import Evidence
 from rerunnable.findings import Category, Inconclusive, Outcome, make
+from rerunnable.rows import TestRow, TestRuns
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
 STAGE = "test"
@@ -130,16 +132,16 @@ def repeat_tests(
     first: TestResult,
     runs: int,
     reruns: int = RERUNS,
-) -> Outcome:
+) -> tuple[Outcome, TestRuns | None]:
     """Reruns the suite in fresh containers, then reruns tests that failed every time so far.
 
-    Returns the test outcome to use: unchanged when nothing is flaky, otherwise with flaky
-    tests split out of the failures.
+    Returns the test outcome to use (unchanged when nothing is flaky, otherwise with flaky
+    tests split out of the failures) and the per-run outcomes for the report.
     """
     plan = adapter.test_plan(det)
     s1 = first.summary
     if runs < 2 or plan is None or s1 is None or not s1.total or first.eid is None:
-        return first.outcome
+        return first.outcome, None
 
     suites = [set(s1.failures)]
     eids = [first.eid]
@@ -156,6 +158,7 @@ def repeat_tests(
     seen: dict[str, list[bool]] = {}
     for x in sorted(set().union(*suites)):
         seen[x] = [x in f for f in suites]
+    cols = len(suites)
 
     for _ in range(reruns):
         todo = [x for x, fails in seen.items() if all(fails)]
@@ -172,10 +175,19 @@ def repeat_tests(
         eids.append(e.id)
         for x in todo:
             seen[x].append(x in s.failures)
+        cols += 1
 
+    kinds: list[Literal["suite", "rerun"]] = ["suite"] * len(suites)
+    kinds += ["rerun"] * (cols - len(suites))
+    grid = TestRuns(
+        total=s1.total,
+        runs=eids,
+        kinds=kinds,
+        rows=[TestRow(test=x, outcomes=column(f, cols)) for x, f in seen.items()],
+    )
     flaky = [x for x, fails in seen.items() if any(fails) and not all(fails)]
     if not flaky and not spent:
-        return first.outcome
+        return first.outcome, grid
     always = [x for x, fails in seen.items() if all(fails)]
     out = Outcome(
         findings=[f for f in first.outcome.findings if f.category != Category.TESTS_FAIL_AS_IS],
@@ -187,7 +199,7 @@ def repeat_tests(
         out.inconclusive.append(Inconclusive(item="test reruns", reason=why, evidence=eids))
     if not flaky:
         out.findings = list(first.outcome.findings)
-        return out
+        return out, grid
     pattern = [f"{x}: " + ", ".join("fail" if f else "pass" for f in seen[x]) for x in flaky]
     out.findings.append(
         make(
@@ -209,4 +221,10 @@ def repeat_tests(
                 stage=STAGE,
             )
         )
-    return out
+    return out, grid
+
+
+def column(fails: list[bool], cols: int) -> list[Literal["pass", "fail"] | None]:
+    """One outcome per run column, None where the test was not rerun."""
+    out: list[Literal["pass", "fail"] | None] = ["fail" if f else "pass" for f in fails]
+    return out + [None] * (cols - len(out))

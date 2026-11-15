@@ -60,6 +60,9 @@ def stable(r: dict[str, Any]) -> dict[str, Any]:
         ],
         "inconclusive": r["inconclusive"],
         "tests": r["tests"],
+        "test_runs": r["test_runs"],
+        "execution": r["execution"],
+        "determinism": r["determinism"],
         "dependencies": [
             {k: v for k, v in row.items() if k != "installed"} for row in r["dependencies"] or []
         ],
@@ -85,6 +88,7 @@ def test_fixture(name: str, tmp_path: Path) -> None:
     assert report.verdict == want
     assert [f.category for f in report.findings] == cats
     assert all(f.evidence for f in report.findings)
+    assert (root / "report.md").is_file() and (root / "report.html").is_file()
 
     got = stable(json.loads((root / "report.json").read_text()))
     golden = GOLDEN / f"{name}.json"

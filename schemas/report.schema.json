@@ -732,6 +732,82 @@
       "title": "Severity",
       "type": "string"
     },
+    "TestRow": {
+      "additionalProperties": false,
+      "properties": {
+        "outcomes": {
+          "items": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pass",
+                  "fail"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Outcomes",
+          "type": "array"
+        },
+        "test": {
+          "title": "Test",
+          "type": "string"
+        }
+      },
+      "required": [
+        "test",
+        "outcomes"
+      ],
+      "title": "TestRow",
+      "type": "object"
+    },
+    "TestRuns": {
+      "additionalProperties": false,
+      "description": "Per-run outcomes of every test that failed at least once. None: not run that time.",
+      "properties": {
+        "kinds": {
+          "items": {
+            "enum": [
+              "suite",
+              "rerun"
+            ],
+            "type": "string"
+          },
+          "title": "Kinds",
+          "type": "array"
+        },
+        "rows": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TestRow"
+          },
+          "title": "Rows",
+          "type": "array"
+        },
+        "runs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Runs",
+          "type": "array"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "runs",
+        "kinds"
+      ],
+      "title": "TestRuns",
+      "type": "object"
+    },
     "TestSummary": {
       "additionalProperties": false,
       "properties": {
@@ -910,6 +986,17 @@
       ],
       "default": null,
       "title": "Summary"
+    },
+    "test_runs": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TestRuns"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "tests": {
       "anyOf": [

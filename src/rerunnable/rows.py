@@ -38,3 +38,23 @@ class DetRow(BaseModel):
     rule: str
     status: Status
     detail: str = ""
+
+
+class TestRow(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    __test__ = False
+
+    test: str
+    outcomes: list[Literal["pass", "fail"] | None]
+
+
+class TestRuns(BaseModel):
+    """Per-run outcomes of every test that failed at least once. None: not run that time."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    __test__ = False
+
+    total: int
+    runs: list[str]
+    kinds: list[Literal["suite", "rerun"]]
+    rows: list[TestRow] = []

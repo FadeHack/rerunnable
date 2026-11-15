@@ -34,6 +34,7 @@
       "status": "ok"
     }
   ],
+  "determinism": [],
   "discovery": {
     "found": {
       "conda": [],
@@ -265,6 +266,7 @@
       "stage": "cleanup"
     }
   ],
+  "execution": [],
   "findings": [
     {
       "category": "tests_fail_as_is",
@@ -287,6 +289,35 @@
     },
     "license": null,
     "tree_sha256": "28fa3fd8a5d7ce49b919922b92942f3db45c4d470ce032592155e5566e75a7f0"
+  },
+  "test_runs": {
+    "kinds": [
+      "suite",
+      "suite",
+      "rerun",
+      "rerun",
+      "rerun"
+    ],
+    "rows": [
+      {
+        "outcomes": [
+          "fail",
+          "fail",
+          "fail",
+          "fail",
+          "fail"
+        ],
+        "test": "tests/test_mean.py::test_mean_wrong"
+      }
+    ],
+    "runs": [
+      "e0017",
+      "e0018",
+      "e0019",
+      "e0020",
+      "e0021"
+    ],
+    "total": 2
   },
   "tests": {
     "errors": 0,

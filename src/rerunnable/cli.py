@@ -9,7 +9,8 @@ from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
 from rerunnable.intake import MAX_BYTES
 from rerunnable.pipeline import Options, audit
-from rerunnable.report import Report
+from rerunnable.render import Format, write_all
+from rerunnable.report import FILE, Report, load_report
 from rerunnable.sandbox import Limits
 
 app = typer.Typer(help="Check whether a project can be rerun with the same results.")
@@ -61,7 +62,7 @@ def summary(con: Console, r: Report, root: Path) -> None:
         con.print(f"  inconclusive {i.item}: {i.reason}", markup=False)
     if r.checks_not_run:
         con.print(f"  not run yet: {', '.join(r.checks_not_run)}", markup=False)
-    con.print(f"  report: {root / 'report.json'}", markup=False)
+    con.print(f"  report: {root / 'report.html'}", markup=False)
 
 
 @app.command("run")
@@ -106,3 +107,20 @@ def run_cmd(
 
     summary(con, report, root)
     raise typer.Exit(EXITS[report.verdict])
+
+
+@app.command("report")
+def report_cmd(
+    run_dir: Path = typer.Argument(..., help="A run directory that holds report.json."),
+    fmt: str = typer.Option("all", "--format", help="md, html, or all."),
+) -> None:
+    """Render a finished run's report.json as Markdown and HTML."""
+    if fmt not in ("md", "html", "all"):
+        typer.echo(f"error: --format must be md, html, or all, not {fmt}", err=True)
+        raise typer.Exit(Exit.USAGE)
+    if not (run_dir / FILE).is_file():
+        typer.echo(f"error: no {FILE} in {run_dir}", err=True)
+        raise typer.Exit(Exit.USAGE)
+    form: Format = "md" if fmt == "md" else "html" if fmt == "html" else "all"
+    for p in write_all(load_report(run_dir), run_dir, form):
+        typer.echo(str(p))

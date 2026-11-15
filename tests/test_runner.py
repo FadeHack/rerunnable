@@ -155,7 +155,8 @@ class Seq(FakeSandbox):
 
 def twice(sb: Seq, runs: int = 2):  # type: ignore[no-untyped-def]
     first = run_tests(sb, A, DET, {}, disc(sb))
-    return first, repeat_tests(sb, A, DET, {}, first, runs)
+    out, _ = repeat_tests(sb, A, DET, {}, first, runs)
+    return first, out
 
 
 def test_stable_pass_runs_twice(tmp_path: Path) -> None:
@@ -215,16 +216,40 @@ def test_fails_only_in_second_run(tmp_path: Path) -> None:
 def test_no_first_result_no_repeat(tmp_path: Path) -> None:
     sb = Box(tmp_path, None, code=4)
     first = run_tests(sb, A, DET, {}, disc(sb))
-    out = repeat_tests(sb, A, DET, {}, first, 2)
-    assert out == first.outcome
+    out, grid = repeat_tests(sb, A, DET, {}, first, 2)
+    assert out == first.outcome and grid is None
 
 
 def test_budget_spent_stops_repeats(tmp_path: Path) -> None:
     sb = Seq(tmp_path, [suite(ALL, {0})])
     first = run_tests(sb, A, DET, {}, disc(sb))
     sb.deadline = time.monotonic() - 1
-    out = repeat_tests(sb, A, DET, {}, first, 2)
+    out, _ = repeat_tests(sb, A, DET, {}, first, 2)
     assert len(sb.calls) == 1
     assert [f.category for f in out.findings] == [Category.TESTS_FAIL_AS_IS]
     (i,) = out.inconclusive
     assert i.item == "test reruns" and "budget" in i.reason
+
+
+def test_grid_records_each_run(tmp_path: Path) -> None:
+    sb = Seq(
+        tmp_path,
+        [suite(ALL, {0, 1}), suite(ALL, {0, 1}), suite([0, 1], {1}), *[suite([1], {1})] * 2],
+    )
+    first = run_tests(sb, A, DET, {}, disc(sb))
+    _, grid = repeat_tests(sb, A, DET, {}, first, 2)
+    assert grid is not None
+    assert grid.total == 3 and grid.kinds == ["suite", "suite", "rerun", "rerun", "rerun"]
+    assert len(grid.runs) == 5
+    rows = {r.test: r.outcomes for r in grid.rows}
+    assert rows == {
+        "tests/test_f.py::t0": ["fail", "fail", "pass", None, None],
+        "tests/test_f.py::t1": ["fail", "fail", "fail", "fail", "fail"],
+    }
+
+
+def test_grid_empty_when_all_pass(tmp_path: Path) -> None:
+    sb = Seq(tmp_path, [suite(ALL, set()), suite(ALL, set())])
+    first = run_tests(sb, A, DET, {}, disc(sb))
+    _, grid = repeat_tests(sb, A, DET, {}, first, 2)
+    assert grid is not None and grid.rows == [] and grid.kinds == ["suite", "suite"]

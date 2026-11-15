@@ -9,7 +9,7 @@ from rerunnable.adapters.base import TestSummary
 from rerunnable.deps import DepRow
 from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Finding, Inconclusive, Verdict, verdict
-from rerunnable.rows import DetRow, ExecRow
+from rerunnable.rows import DetRow, ExecRow, TestRuns
 
 SCHEMA_VERSION = "0.3"
 FILE = "report.json"
@@ -67,6 +67,7 @@ class Report(BaseModel):
     environment: Environment | None = None
     discovery: dict[str, Any] | None = None
     tests: TestSummary | None = None
+    test_runs: TestRuns | None = None
     dependencies: list[DepRow] | None = None
     execution: list[ExecRow] | None = None
     determinism: list[DetRow] | None = None
@@ -84,6 +85,7 @@ def build(
     environment: Environment | None = None,
     discovery: dict[str, Any] | None = None,
     tests: TestSummary | None = None,
+    test_runs: TestRuns | None = None,
     dependencies: list[DepRow] | None = None,
     execution: list[ExecRow] | None = None,
     determinism: list[DetRow] | None = None,
@@ -107,6 +109,7 @@ def build(
         environment=environment,
         discovery=discovery,
         tests=tests,
+        test_runs=test_runs,
         dependencies=dependencies,
         execution=execution,
         determinism=determinism,

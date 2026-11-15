@@ -19,6 +19,7 @@ from rerunnable.evidence import Store
 from rerunnable.execute import run_entry_points
 from rerunnable.findings import Category, Inconclusive, Outcome, make
 from rerunnable.intake import MAX_BYTES, IntakeError, intake
+from rerunnable.render import write_all
 from rerunnable.report import Report, RunMeta, build, write
 from rerunnable.runner import repeat_tests, run_tests
 from rerunnable.sandbox import Limits, Sandbox
@@ -90,6 +91,7 @@ def audit(
         **extra,
     )
     write(report, root)
+    write_all(report, root)
     on("report", f"{report.verdict} written to {root / 'report.json'}")
     return report, root
 
@@ -180,8 +182,10 @@ def stages(
 
         on("test", "running tests")
         tr = run_tests(sb, ad, det, plan.env, d.evidence, argv=probe.trace)
-        out.extend(repeat_tests(sb, ad, det, plan.env, tr, opts.runs))
+        tout, grid = repeat_tests(sb, ad, det, plan.env, tr, opts.runs)
+        out.extend(tout)
         extra["tests"] = tr.summary
+        extra["test_runs"] = grid
         s = tr.summary
         on("test", f"{s.passed}/{s.total} passed" if s else "no results")
 
