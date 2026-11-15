@@ -45,6 +45,7 @@ class FakeSandbox(Sandbox):
         env: dict[str, str],
         stage: str,
         timeout: float | None = None,
+        capture: list[str] | None = None,
     ) -> Evidence:
         self.calls.append((phase, cmd))
         code, out = self.answers.get(" ".join(cmd), (0, ""))
