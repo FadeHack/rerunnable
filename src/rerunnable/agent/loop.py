@@ -17,7 +17,7 @@ from rerunnable.llm.prompts import load
 from rerunnable.llm.provider import Provider
 from rerunnable.llm.schemas import TURN, Action, Done, Note, Patch
 
-KEEP = 3
+KEEP = 6
 NOTES = 10
 FINDINGS = 12
 LOGS = 3
