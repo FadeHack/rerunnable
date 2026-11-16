@@ -90,3 +90,22 @@ class FakeProvider:
         if isinstance(r, LLMError):
             raise r
         return r
+
+
+class PromptProvider(FakeProvider):
+    """Replies by prompt name, in order. The last reply for a prompt repeats."""
+
+    def __init__(self, replies: dict[str, list[Reply]], model: str = "m") -> None:
+        super().__init__([], model)
+        self.by_name = {k: list(v) for k, v in replies.items()}
+        self.names: list[str] = []
+
+    def chat(self, messages: Messages, schema: Schema | None = None) -> Reply:
+        self.calls.append(messages)
+        self.schemas.append(schema)
+        name = schema[0] if schema else ""
+        self.names.append(name)
+        left = self.by_name.get(name)
+        if not left:
+            raise LLMError(f"no scripted reply for {name}")
+        return left.pop(0) if len(left) > 1 else left[0]

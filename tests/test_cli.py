@@ -5,9 +5,12 @@ import pytest
 from typer.testing import CliRunner
 
 from rerunnable import cli, doctor
+from rerunnable.agent.loop import Budget
+from rerunnable.agent.mode import Mode
 from rerunnable.doctor import Check
 from rerunnable.findings import Verdict
-from rerunnable.report import Baseline, Report, RunMeta
+from rerunnable.llm.provider import OpenAICompat
+from rerunnable.report import Baseline, Report, RunMeta, write
 
 runner = CliRunner()
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -87,7 +90,8 @@ def test_run_exit_codes(
         inconclusive=[],
         evidence=[],
     )
-    monkeypatch.setattr(cli, "audit", lambda target, out, opts, on: (rep, tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "audit", lambda target, out, opts, on, mode: (rep, tmp_path))
     res = runner.invoke(cli.app, ["run", "somewhere"])
     assert res.exit_code == code
     assert verdict in res.output
@@ -98,3 +102,121 @@ def test_run_unknown_adapter(tmp_path: Path) -> None:
         cli.app, ["run", str(tmp_path), "--adapter", "julia", "--out", str(tmp_path)]
     )
     assert res.exit_code == 2
+
+
+LLM_ENV = {
+    "RERUNNABLE_LLM_BASE_URL": "http://127.0.0.1:9/v1",
+    "RERUNNABLE_LLM_API_KEY": "sk-secret-123",
+    "RERUNNABLE_LLM_MODEL": "m",
+}
+
+
+def report(verdict: str = "PASS", run_id: str = "r") -> Report:
+    meta = RunMeta(
+        tool_version="0",
+        run_id=run_id,
+        started=T0,
+        ended=T0,
+        host_os="x",
+        host_arch="y",
+        target="t",
+    )
+    return Report(
+        run=meta,
+        verdict=Verdict(verdict),
+        baseline=Baseline(verdict=Verdict(verdict)),
+        checks_run=[],
+        checks_not_run=[],
+        findings=[],
+        inconclusive=[],
+        evidence=[],
+    )
+
+
+def capture(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, env: dict[str, str]
+) -> dict[str, object]:
+    for k in LLM_ENV:
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.chdir(tmp_path)
+    seen: dict[str, object] = {}
+
+    def fake(target: str, out: Path, opts: object, on: object, mode: object) -> object:
+        seen.update(opts=opts, mode=mode)
+        return report(), tmp_path
+
+    monkeypatch.setattr(cli, "audit", fake)
+    return seen
+
+
+def test_run_without_llm_settings_is_baseline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen = capture(monkeypatch, tmp_path, {})
+    assert runner.invoke(cli.app, ["run", "x"]).exit_code == 0
+    assert seen["mode"] is None
+
+
+def test_run_with_llm_settings_is_agent_mode(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen = capture(monkeypatch, tmp_path, LLM_ENV)
+    args = ["run", "x", "--max-steps", "5", "--max-calls", "9", "--agent-time", "60"]
+    args += ["--rpm", "3", "--llm-cache", str(tmp_path / "c"), "--llm-offline"]
+    res = runner.invoke(cli.app, args)
+    assert res.exit_code == 0, res.output
+    m = seen["mode"]
+    assert isinstance(m, Mode)
+    assert m.budget == Budget(steps=5, calls=9, seconds=60)
+    assert m.provider.offline and m.provider.cache.root == tmp_path / "c"
+    assert isinstance(m.provider.inner, OpenAICompat) and m.provider.inner.cfg.rpm == 3
+    assert seen["opts"].agent == m.budget  # type: ignore[attr-defined]
+    assert "sk-secret-123" not in res.output
+
+
+def test_no_llm_wins(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    seen = capture(monkeypatch, tmp_path, LLM_ENV)
+    assert runner.invoke(cli.app, ["run", "x", "--no-llm"]).exit_code == 0
+    assert seen["mode"] is None
+
+
+def test_offline_needs_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    capture(monkeypatch, tmp_path, {})
+    assert runner.invoke(cli.app, ["run", "x", "--llm-offline"]).exit_code == 2
+
+
+def test_incomplete_llm_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    capture(monkeypatch, tmp_path, {"RERUNNABLE_LLM_MODEL": "m"})
+    res = runner.invoke(cli.app, ["run", "x"])
+    assert res.exit_code == 2
+    assert "RERUNNABLE_LLM_API_KEY" in res.output
+
+
+def test_compare_one_run(tmp_path: Path) -> None:
+    write(report("FAIL"), tmp_path)
+    res = runner.invoke(cli.app, ["compare", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    assert "verdict   FAIL" in res.output
+    assert "agent     disabled" in res.output
+    assert "after repair    not run" in res.output
+
+
+def test_compare_two_runs(tmp_path: Path) -> None:
+    a, b, c = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    for d in (a, b, c):
+        d.mkdir()
+    write(report("FAIL", "r1"), a)
+    write(report("PASS", "r2"), b)
+    write(report("FAIL", "r3"), c)
+    res = runner.invoke(cli.app, ["compare", str(a), str(b)])
+    assert res.exit_code == 0, res.output
+    assert "verdict: FAIL -> PASS" in res.output
+    assert "baseline: FAIL -> PASS" in res.output
+    res = runner.invoke(cli.app, ["compare", str(a), str(c)])
+    assert "no differences" in res.output
+
+
+def test_compare_needs_a_report(tmp_path: Path) -> None:
+    assert runner.invoke(cli.app, ["compare", str(tmp_path)]).exit_code == 2

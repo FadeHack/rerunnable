@@ -1,14 +1,19 @@
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import typer
 from rich.console import Console
 
-from rerunnable import __version__, commands, doctor
-from rerunnable.config import ENV_FILE, merged_env
+from rerunnable import __version__, commands, doctor, versus
+from rerunnable.agent.loop import Budget
+from rerunnable.agent.mode import Mode
+from rerunnable.config import ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
 from rerunnable.intake import MAX_BYTES
+from rerunnable.llm.cache import Cache, Cached, default_root
+from rerunnable.llm.provider import OpenAICompat
 from rerunnable.pipeline import Options, audit
 from rerunnable.render import Format, write_all
 from rerunnable.report import FILE, Report, load_report
@@ -49,6 +54,30 @@ def load_env() -> dict[str, str]:
         raise typer.Exit(Exit.USAGE) from e
 
 
+def model_mode(
+    env: dict[str, str],
+    budget: Budget,
+    cache: Path | None,
+    offline: bool,
+    rpm: float | None,
+) -> Mode | None:
+    """Agent mode when the RERUNNABLE_LLM_* settings are present, else None."""
+    try:
+        cfg = llm_config(env)
+    except ValueError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    if cfg is None:
+        if offline:
+            typer.echo("error: --llm-offline needs the RERUNNABLE_LLM_* settings", err=True)
+            raise typer.Exit(Exit.USAGE)
+        return None
+    if rpm is not None:
+        cfg = replace(cfg, rpm=rpm)
+    root = cache or default_root(env)
+    return Mode(Cached(OpenAICompat(cfg), Cache(root), offline), budget)
+
+
 @app.command("doctor")
 def doctor_cmd(
     out: str = typer.Option(".", help="Where run output will be written (for the disk check)."),
@@ -72,6 +101,10 @@ def summary(con: Console, r: Report, root: Path) -> None:
         con.print(f"  inconclusive {i.item}: {i.reason}", markup=False)
     if r.checks_not_run:
         con.print(f"  not run yet: {', '.join(r.checks_not_run)}", markup=False)
+    if r.agent.mode == "agent":
+        con.print(f"  baseline: {r.baseline.verdict}", markup=False)
+    if r.repair and r.repair.verdict and r.repair.headline:
+        con.print(f"  after repair: {r.repair.verdict}, {r.repair.headline}", markup=False)
     con.print(f"  report: {root / 'report.html'}", markup=False)
 
 
@@ -87,10 +120,21 @@ def run_cmd(
     max_size: int = typer.Option(MAX_BYTES // 1024**2, help="Max repo size in MB."),
     runs: int = typer.Option(2, min=1, help="Runs per command; 1 turns off rerun checks."),
     budget: float = typer.Option(1800, min=60, help="Time budget for the whole audit, seconds."),
+    no_llm: bool = typer.Option(False, "--no-llm", help="Baseline mode: no model calls."),
+    max_steps: int = typer.Option(25, min=1, help="Agent step budget."),
+    max_calls: int = typer.Option(40, min=1, help="Agent model call budget."),
+    agent_time: float = typer.Option(600, min=1, help="Agent time budget, seconds."),
+    llm_cache: Path | None = typer.Option(None, help="Model reply cache directory."),
+    llm_offline: bool = typer.Option(False, help="Answer from the cache only; a miss fails."),
+    rpm: float | None = typer.Option(None, min=0.1, help="Model requests per minute."),
 ) -> None:
     """Audit one repository."""
     con = Console(stderr=True, highlight=False, soft_wrap=True)
     lim = Limits(cpus=cpus, memory=memory, timeout=timeout)
+    plan = Budget(steps=max_steps, calls=max_calls, seconds=agent_time)
+    mode = None
+    if not no_llm:
+        mode = model_mode(load_env(), plan, llm_cache, llm_offline, rpm)
     opts = Options(
         ref=ref,
         adapter=adapter,
@@ -98,6 +142,7 @@ def run_cmd(
         max_bytes=max_size * 1024**2,
         runs=runs,
         budget=budget,
+        agent=plan,
     )
 
     with con.status("starting") as status:
@@ -110,7 +155,7 @@ def run_cmd(
                 con.print(f"{commands.now():%H:%M:%S} {stage} {msg}", markup=False)
 
         try:
-            report, root = audit(target, out, opts, on)
+            report, root = audit(target, out, opts, on, mode)
         except KeyError as e:
             con.print(f"error: {e.args[0]}", markup=False)
             raise typer.Exit(Exit.USAGE) from e
@@ -134,3 +179,19 @@ def report_cmd(
     form: Format = "md" if fmt == "md" else "html" if fmt == "html" else "all"
     for p in write_all(load_report(run_dir), run_dir, form):
         typer.echo(str(p))
+
+
+@app.command("compare")
+def compare_cmd(
+    first: Path = typer.Argument(..., help="A run directory."),
+    second: Path | None = typer.Argument(None, help="A second run directory to compare with."),
+) -> None:
+    """Agent versus baseline for one run, or the differences between two runs."""
+    for d in [first, second]:
+        if d is not None and not (d / FILE).is_file():
+            typer.echo(f"error: no {FILE} in {d}", err=True)
+            raise typer.Exit(Exit.USAGE)
+    a = load_report(first)
+    lines = versus.one(a) if second is None else versus.two(a, load_report(second))
+    for line in lines:
+        typer.echo(line)

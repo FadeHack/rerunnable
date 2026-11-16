@@ -12,13 +12,15 @@ from typing import Any
 from rerunnable import __version__, commands
 from rerunnable import deps as dep_rules
 from rerunnable.adapters.base import Adapter, Detection, ProbePlan
+from rerunnable.agent.loop import Budget
+from rerunnable.agent.mode import Mode
 from rerunnable.determinism import determinism
 from rerunnable.discovery import discover
 from rerunnable.envbuild import build as build_env
 from rerunnable.evidence import Store
 from rerunnable.execute import run_entry_points
-from rerunnable.findings import Category, Inconclusive, Outcome, make
-from rerunnable.intake import MAX_BYTES, IntakeError, intake
+from rerunnable.findings import Category, Inconclusive, Outcome, make, verdict
+from rerunnable.intake import MAX_BYTES, IntakeError, intake, tree
 from rerunnable.render import write_all
 from rerunnable.report import Report, RunMeta, build, write
 from rerunnable.runner import repeat_tests, run_tests
@@ -37,6 +39,7 @@ class Options:
     max_bytes: int = MAX_BYTES
     runs: int = 2
     budget: float = 1800
+    agent: Budget = Budget()
 
 
 def quiet(stage: str, msg: str) -> None:
@@ -54,8 +57,13 @@ def docker_version(store: Store) -> str | None:
 
 
 def audit(
-    target: str, out_root: Path, opts: Options = Options(), on: Progress = quiet
+    target: str,
+    out_root: Path,
+    opts: Options = Options(),
+    on: Progress = quiet,
+    mode: Mode | None = None,
 ) -> tuple[Report, Path]:
+    """One audit. With `mode`, the model takes part as agent mode allows; without, baseline."""
     run_id = new_run_id()
     root = out_root / run_id
     store = Store(root, tool_version=__version__)
@@ -77,9 +85,15 @@ def audit(
     tmp = Path(tempfile.mkdtemp(prefix="rerunnable-"))
     try:
         meta["docker_version"] = docker_version(store)
-        extra = stages(target, tmp / "repo", store, run_id, opts, on, meta, out)
+        extra = stages(target, tmp / "repo", store, run_id, opts, on, meta, out, mode)
+        if mode is not None:
+            on("summary", "writing the summary")
+            mode.summarize(store, verdict(out.findings, out.inconclusive), out)
+            extra.update(mode.parts(store))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        if mode is not None:
+            mode.provider.save(root / "llm")
 
     meta["ended"] = commands.now()
     report = build(
@@ -105,6 +119,7 @@ def stages(
     on: Progress,
     meta: dict[str, Any],
     out: Outcome,
+    mode: Mode | None = None,
 ) -> dict[str, Any]:
     deadline = time.monotonic() + opts.budget
     on("intake", f"fetching {target}")
@@ -123,7 +138,7 @@ def stages(
         languages=it.languages,
     )
     on("intake", f"commit {it.commit or 'none'}, {it.size} bytes")
-    return check_tree(it.path, store, run_id, opts, out, meta, on, deadline)
+    return check_tree(it.path, store, run_id, opts, out, meta, on, deadline, mode)
 
 
 def check_tree(
@@ -135,8 +150,14 @@ def check_tree(
     meta: dict[str, Any],
     on: Progress = quiet,
     deadline: float | None = None,
+    mode: Mode | None = None,
+    repaired: bool = False,
 ) -> dict[str, Any]:
-    """The deterministic stages from discovery on. Also reruns them on a repaired copy."""
+    """The deterministic stages from discovery on. Also reruns them on a repaired copy.
+
+    With `mode`, the model's commands join the README ones, and on the as-is tree the
+    agent stages run after determinism. `repaired` marks the rerun, which runs no agent.
+    """
     if deadline is None:
         deadline = time.monotonic() + opts.budget
     on("discovery", "scanning layout")
@@ -216,8 +237,16 @@ def check_tree(
 
         static(ad, det, path, scan_path, out)
 
+        found = None
+        if mode is not None and repaired:
+            found = mode.found(path)
+        elif mode is not None:
+            on("extract", "reading the docs with the model")
+            found = mode.commands(store, path)
         on("exec", "running documented commands")
-        ex = run_entry_points(sb, ad, det, path, plan.env, probe.noise, opts.runs)
+        ex = run_entry_points(
+            sb, ad, det, path, plan.env, probe.noise, opts.runs, found, mode.trace if mode else None
+        )
         out.extend(ex.outcome)
         extra["execution"] = ex.rows
         ran = sum(1 for r in ex.rows if r.action == "run")
@@ -229,9 +258,43 @@ def check_tree(
         extra["determinism"] = drows
         bad = sum(1 for r in drows if r.status in {"differs", "only_in_one_run"})
         on("determinism", f"{len(drows)} outputs compared, {bad} differ")
+
+        if mode is not None and not repaired:
+            agent_stages(mode, store, sb, ad, path, plan.env, run_id, opts, out, meta, on)
     finally:
         sb.cleanup()
     return extra
+
+
+def agent_stages(
+    mode: Mode,
+    store: Store,
+    sb: Sandbox,
+    ad: Adapter,
+    path: Path,
+    env: dict[str, str],
+    run_id: str,
+    opts: Options,
+    out: Outcome,
+    meta: dict[str, Any],
+    on: Progress,
+) -> None:
+    def rerun(copy: Path) -> tuple[Outcome, dict[str, Any]]:
+        def step(stage: str, msg: str) -> None:
+            on("repair", f"{stage}: {msg}")
+
+        rout = Outcome()
+        rextra = check_tree(
+            copy, store, run_id + "-r", opts, rout, {}, step, sb.deadline, mode, repaired=True
+        )
+        return rout, rextra
+
+    on("agent", "looking for causes and repairs")
+    before = meta.get("tree_sha256") or tree(path)
+    mode.after(store, sb, ad, path, env, out, before, rerun)
+    s = mode.session
+    if s is not None:
+        on("agent", f"stopped ({s.stop}) after {s.steps} steps, {len(s.changes)} changes")
 
 
 def write_probe(root: Path, probe: ProbePlan) -> Path:
