@@ -9,7 +9,7 @@ from rerunnable import sandbox
 from rerunnable.adapters.base import Image
 from rerunnable.commands import now
 from rerunnable.evidence import Store
-from rerunnable.sandbox import OUTPUTS, Limits, Sandbox, read_outputs, timed_out
+from rerunnable.sandbox import OUTPUTS, Limits, Sandbox, read_outputs, shown, timed_out
 
 BUSYBOX = "busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"
 IMG = Image(
@@ -213,3 +213,15 @@ def test_timeout_capped_by_deadline(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     sb.run("exec", ["true"], {}, "test", timeout=600)
     assert seen[0] == 600 and 25 < seen[1] <= 30
     assert sb.left() <= 30
+
+
+def test_shown_is_the_command_inside_the_container(tmp_path: Path) -> None:
+    sb = Sandbox(Store(tmp_path / "run", tool_version="0.1.0"), "r1", tmp_path / "repo", Limits())
+    sb.image_tag = "img"
+    args = sb.argv("exec", "rr-r1-e1", tmp_path / "out", {"A": "1"}, ["python", "a b.py"], None)
+    assert shown(["docker", *args]) == "python 'a b.py'"
+    noisy = sb.argv("exec", "rr-r1-e2", tmp_path / "out", {}, ["python", "x.py"], ["*.log"])
+    assert shown(["docker", *noisy]) == "python x.py"
+    assert str(tmp_path) not in shown(["docker", *noisy])
+    assert shown(["git", "apply", "-"]) == "git apply -"
+    assert shown(None) == ""

@@ -10,7 +10,7 @@ from rerunnable.llm.ask import Asked, ask
 from rerunnable.llm.prompts import load
 from rerunnable.llm.provider import Provider
 from rerunnable.llm.schemas import DIAGNOSIS, Diagnosis
-from rerunnable.sandbox import killed, timed_out
+from rerunnable.sandbox import killed, shown, timed_out
 
 MAX = 5
 BUDGET = 6000
@@ -56,7 +56,7 @@ def failed_logs(
 
 
 def request(store: Store, e: Evidence) -> str:
-    cmd = " ".join(e.command or [e.stage])
+    cmd = shown(e.command) or e.stage
     return block(f"{cmd}, exit code {e.exit_code}", log_text(store, e), BUDGET, keep="tail")
 
 

@@ -16,6 +16,7 @@ from rerunnable.llm.classify import Hint
 from rerunnable.llm.prompts import load
 from rerunnable.llm.provider import Provider
 from rerunnable.llm.schemas import TURN, Action, Done, Note, Patch
+from rerunnable.sandbox import shown
 
 KEEP = 6
 NOTES = 10
@@ -86,7 +87,7 @@ def failing(store: Store, findings: list[Finding]) -> list[tuple[str, str]]:
             if e is None or e.llm is not None or e.exit_code in (None, 0) or eid in seen:
                 continue
             seen.add(eid)
-            cmd = " ".join(e.command or [e.stage])
+            cmd = shown(e.command) or e.stage
             out.append((f"{cmd}, exit code {e.exit_code}", log_text(store, e)))
             break
     return out[:LOGS]

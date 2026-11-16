@@ -353,3 +353,18 @@ def timed_out(e: Evidence) -> bool:
 
 def killed(e: Evidence) -> bool:
     return e.exit_code == KILLED
+
+
+def shown(command: list[str] | None) -> str:
+    """The command as run inside the container, without the docker options.
+
+    The docker line holds host paths and run ids, which must not reach a model.
+    """
+    if not command:
+        return ""
+    c = command
+    if c[0] == "docker":
+        for i in range(len(c) - 3):
+            if c[i] == "sh" and c[i + 1] == "-c" and c[i + 3] == "sh":
+                return shlex.join(c[i + 4 :])
+    return shlex.join(c)
