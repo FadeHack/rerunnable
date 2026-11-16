@@ -16,6 +16,7 @@ GIB = 1024**3
 MIN_DISK = 2 * GIB
 LOW_DISK = 10 * GIB
 INDEX_URL = "https://pypi.org/simple/"
+LIMITS_SHOWN = 300
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,35 @@ def check_endpoint(env: Mapping[str, str]) -> Check | None:
     return Check("endpoint", "ok", f"{cfg.model} available")
 
 
+def check_limits(env: Mapping[str, str]) -> Check | None:
+    """The provider's own account limits, for endpoints that serve them at /limits."""
+    try:
+        cfg = llm_config(env)
+    except ValueError:
+        return None
+    if cfg is None:
+        return None
+    headers = {"Authorization": f"Bearer {cfg.api_key}", "User-Agent": AGENT}
+    req = Request(f"{cfg.base_url}/limits", headers=headers)
+    try:
+        with urlopen(req, timeout=10) as r:
+            body = r.read()
+    except HTTPError as e:
+        if e.code == 404:
+            return None
+        return Check("limits", "warn", f"HTTP {e.code} from {cfg.base_url}/limits")
+    except (URLError, TimeoutError, OSError) as e:
+        return Check("limits", "warn", f"cannot reach {cfg.base_url}/limits: {e}")
+    try:
+        text = json.dumps(json.loads(body), separators=(", ", ": "))
+    except ValueError:
+        text = body.decode(errors="replace")
+    text = text.replace(cfg.api_key, "***")
+    if len(text) > LIMITS_SHOWN:
+        text = text[:LIMITS_SHOWN] + "..."
+    return Check("limits", "ok", text)
+
+
 def check_disk(path: str) -> Check:
     free = shutil.disk_usage(path).free
     detail = f"{free / GIB:.1f} GiB free at {path}"
@@ -95,5 +125,12 @@ def check_network() -> Check:
 
 
 def run_all(env: Mapping[str, str], out: str) -> list[Check]:
-    checks = [check_docker(), check_llm(env), check_endpoint(env), check_disk(out), check_network()]
+    checks = [
+        check_docker(),
+        check_llm(env),
+        check_endpoint(env),
+        check_limits(env),
+        check_disk(out),
+        check_network(),
+    ]
     return [c for c in checks if c is not None]

@@ -152,6 +152,48 @@ def test_endpoint_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
     assert doctor.check_endpoint(ENV).status == "fail"  # type: ignore[union-attr]
 
 
+def test_limits_skipped_without_config() -> None:
+    assert doctor.check_limits({}) is None
+
+
+def test_limits_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = {}
+    body = {"requests_per_minute": 30, "concurrent": 2, "key": "sk-secret-123"}
+
+    def opener(req: Any, timeout: float) -> Resp:
+        seen["url"] = req.full_url
+        seen["auth"] = req.get_header("Authorization")
+        return Resp(json.dumps(body).encode())
+
+    monkeypatch.setattr(doctor, "urlopen", opener)
+    c = doctor.check_limits(ENV)
+    assert c is not None and c.status == "ok"
+    assert seen["url"] == "https://llm.example/v1/limits"
+    assert seen["auth"] == "Bearer sk-secret-123"
+    assert '"requests_per_minute": 30' in c.detail
+    assert "sk-secret-123" not in c.detail
+
+
+def test_limits_endpoint_missing_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    err = HTTPError("u", 404, "Not Found", {}, None)  # type: ignore[arg-type]
+    monkeypatch.setattr(doctor, "urlopen", raise_(err))
+    assert doctor.check_limits(ENV) is None
+
+
+def test_limits_error_warns(monkeypatch: pytest.MonkeyPatch) -> None:
+    err = HTTPError("u", 401, "Unauthorized", {}, None)  # type: ignore[arg-type]
+    monkeypatch.setattr(doctor, "urlopen", raise_(err))
+    c = doctor.check_limits(ENV)
+    assert c is not None and c.status == "warn" and "401" in c.detail
+
+
+def test_limits_long_answer_is_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    body = json.dumps({"models": ["m" * 50] * 40}).encode()
+    monkeypatch.setattr(doctor, "urlopen", lambda req, timeout: Resp(body))
+    c = doctor.check_limits(ENV)
+    assert c is not None and len(c.detail) <= doctor.LIMITS_SHOWN + 3
+
+
 @pytest.mark.parametrize(("free", "status"), [(50, "ok"), (5, "warn"), (1, "fail")])
 def test_disk(monkeypatch: pytest.MonkeyPatch, free: int, status: str) -> None:
     monkeypatch.setattr("shutil.disk_usage", lambda p: Usage(0, 0, free * GIB))
