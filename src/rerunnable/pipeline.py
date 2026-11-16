@@ -123,9 +123,24 @@ def stages(
         languages=it.languages,
     )
     on("intake", f"commit {it.commit or 'none'}, {it.size} bytes")
+    return check_tree(it.path, store, run_id, opts, out, meta, on, deadline)
 
+
+def check_tree(
+    path: Path,
+    store: Store,
+    run_id: str,
+    opts: Options,
+    out: Outcome,
+    meta: dict[str, Any],
+    on: Progress = quiet,
+    deadline: float | None = None,
+) -> dict[str, Any]:
+    """The deterministic stages from discovery on. Also reruns them on a repaired copy."""
+    if deadline is None:
+        deadline = time.monotonic() + opts.budget
     on("discovery", "scanning layout")
-    d = discover(it.path, store, opts.adapter)
+    d = discover(path, store, opts.adapter)
     disc: dict[str, Any] = {"generic": d.generic}
     if d.adapter is None or d.detection is None:
         out.findings.append(
@@ -161,7 +176,7 @@ def stages(
     on("discovery", f"{d.adapter.info.language} {det.language_version}")
 
     ad = d.adapter
-    sb = Sandbox(store, run_id, it.path, opts.limits)
+    sb = Sandbox(store, run_id, path, opts.limits)
     sb.deadline = deadline
     probe = ad.probe_plan(det, ad.test_plan(det))
     sb.probe = write_probe(store.root / "probe", probe)
@@ -169,7 +184,7 @@ def stages(
     try:
         on("env", "building environment")
         plan = ad.env_plan(det)
-        env = build_env(sb, plan, hosts=ad.allow_hosts(det, it.path), diagnose=ad.diagnose)
+        env = build_env(sb, plan, hosts=ad.allow_hosts(det, path), diagnose=ad.diagnose)
         out.extend(env.outcome)
         extra["environment"] = env.environment
         if not env.ok:
@@ -194,15 +209,15 @@ def stages(
         if tr.eid and probe.trace_result:
             trace = arts / tr.eid / probe.trace_result
         scan_path = arts / scan.id / probe.scan_result
-        rows = dependencies(ad, det, it.path, scan_path, trace, d.evidence, env.harness, out)
+        rows = dependencies(ad, det, path, scan_path, trace, d.evidence, env.harness, out)
         if rows is not None:
             extra["dependencies"] = rows
             on("deps", f"{len(rows)} packages compared")
 
-        static(ad, det, it.path, scan_path, out)
+        static(ad, det, path, scan_path, out)
 
         on("exec", "running documented commands")
-        ex = run_entry_points(sb, ad, det, it.path, plan.env, probe.noise, opts.runs)
+        ex = run_entry_points(sb, ad, det, path, plan.env, probe.noise, opts.runs)
         out.extend(ex.outcome)
         extra["execution"] = ex.rows
         ran = sum(1 for r in ex.rows if r.action == "run")

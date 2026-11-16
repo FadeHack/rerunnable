@@ -1,6 +1,7 @@
 """The agent's actions on the throwaway copy. Each is evidence and returns text for the model."""
 
 import os
+import re
 import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ MAX_READ = 1 << 20
 LIST = 200
 OUT = 3000
 APPLY_TIMEOUT = 60
+HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$")
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,46 @@ def level(diff: str) -> int:
         if line.startswith(("--- a/", "+++ b/")):
             return 1
     return 0
+
+
+def ends(lines: list[str], i: int) -> bool:
+    """True when line i starts the next hunk or the next file."""
+    x = lines[i]
+    if x.startswith(("@@", "diff ")):
+        return True
+    return x.startswith("--- ") and i + 1 < len(lines) and lines[i + 1].startswith("+++ ")
+
+
+def recount(diff: str) -> str:
+    """Rewrites each hunk's line counts. Models often get them wrong, and git's own
+    --recount reads the next file's header as part of the hunk before it."""
+    lines = diff.rstrip("\n").split("\n")
+    out = []
+    i = 0
+    while i < len(lines):
+        m = HUNK.match(lines[i])
+        if not m:
+            out.append(lines[i])
+            i += 1
+            continue
+        old = new = 0
+        j = i + 1
+        while j < len(lines) and not ends(lines, j):
+            c = lines[j][:1]
+            if c in ("", " "):
+                old += 1
+                new += 1
+            elif c == "-":
+                old += 1
+            elif c == "+":
+                new += 1
+            elif c != "\\":
+                break
+            j += 1
+        out.append(f"@@ -{m[1]},{old} +{m[2]},{new} @@{m[3]}")
+        out += lines[i + 1 : j]
+        i = j
+    return "\n".join(out) + "\n"
 
 
 class Tools:
@@ -167,8 +209,8 @@ class Tools:
             return Result(r.eid, r.text, r.short, change, denied=True)
         eid = self.store.next_id()
         (self.store.artifact_dir(eid) / "patch.diff").write_text(diff)
-        args = [*GIT, "apply", "--recount", f"-p{level(diff)}"]
-        stdin = diff.encode()
+        args = [*GIT, "apply", f"-p{level(diff)}"]
+        stdin = recount(diff).encode()
         e, _ = self.git([*args, "--check", "-"], stdin, eid)
         if e.exit_code == 0:
             e, _ = self.git([*args, "-"], stdin)

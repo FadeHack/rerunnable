@@ -4,7 +4,7 @@ import pytest
 from fakes import FakeSandbox
 
 from rerunnable.adapters.python.entry import installs
-from rerunnable.agent.tools import LIST, Tools, inside
+from rerunnable.agent.tools import LIST, Tools, inside, recount
 from rerunnable.evidence import LLMTrace
 from rerunnable.llm.schemas import ListDir, Patch, Read, Run
 
@@ -162,3 +162,32 @@ def test_patch_denied(tmp_path: Path, path: str) -> None:
     kept = t.store.root / "artifacts" / r.change.eid / "patch.diff"
     assert kept.read_text() == diff
     assert not (tmp_path / "outside.py").exists()
+
+
+def test_recount_fixes_counts_per_hunk() -> None:
+    diff = "--- a/f\n+++ b/f\n@@ -1,9 +1,9 @@ def f\n-a\n+A\n b\n\n@@ -7 +7 @@\n c\n-d\n"
+    want = "--- a/f\n+++ b/f\n@@ -1,3 +1,3 @@ def f\n-a\n+A\n b\n\n@@ -7,2 +7,1 @@\n c\n-d\n"
+    assert recount(diff) == want
+
+
+def test_recount_stops_at_the_next_file() -> None:
+    diff = (
+        "--- /dev/null\n+++ b/new\n@@ -0,0 +1 @@\n+x\n+y\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+A\n"
+    )
+    out = recount(diff)
+    assert "@@ -0,0 +1,2 @@\n+x\n+y\n--- a/f" in out
+    assert "@@ -1,1 +1,1 @@\n-a\n+A\n" in out
+
+
+def test_patch_with_a_new_file_and_an_edit(tmp_path: Path) -> None:
+    t = setup(tmp_path)
+    diff = (
+        "--- /dev/null\n+++ b/data/in.csv\n@@ -0,0 +1 @@\n+x\n+1\n"
+        '--- a/run.py\n+++ b/run.py\n@@ -2 +2 @@\n-open("/data/in.csv")\n+open("data/in.csv")\n'
+    )
+    r = t.take(Patch(action="patch", diff=diff), 60)
+    assert r.change is not None and r.change.applied, r.text
+    assert (t.root / "data" / "in.csv").read_text() == "x\n1\n"
+    assert (t.root / "run.py").read_text() == 'import sys\nopen("data/in.csv")\n'
+    kept = t.store.root / "artifacts" / r.change.eid / "patch.diff"
+    assert kept.read_text() == diff

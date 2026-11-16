@@ -139,10 +139,19 @@ def note(store: Store, text: str) -> str:
     return store.record(STAGE, t, t, note=text).id
 
 
+def listing(root: Path, paths: list[Path]) -> str:
+    lines = [f"{sha256(p)}  {p.relative_to(root).as_posix()}" for p in paths]
+    return "\n".join(lines) + "\n"
+
+
+def tree(root: Path) -> str:
+    """The tree sha256 that intake records, for checking a copy or the original later."""
+    return hashlib.sha256(listing(root, files(root)).encode()).hexdigest()
+
+
 def manifest(store: Store, root: Path, paths: list[Path]) -> tuple[str, str]:
     eid = store.next_id()
-    lines = [f"{sha256(p)}  {p.relative_to(root).as_posix()}" for p in paths]
-    text = "\n".join(lines) + "\n"
+    text = listing(root, paths)
     (store.artifact_dir(eid) / "manifest.txt").write_text(text)
     t = commands.now()
     store.record(STAGE, t, t, eid=eid, note=f"working copy manifest, {len(paths)} files")
