@@ -5,8 +5,10 @@ from typing import Literal
 from rerunnable import readme
 from rerunnable.adapters.base import Adapter, Detection
 from rerunnable.envbuild import limit_finding, log_text, tail
+from rerunnable.evidence import LLMTrace
 from rerunnable.findings import Category, Inconclusive, Outcome, make
-from rerunnable.rows import ExecRow
+from rerunnable.llm.extract import Found
+from rerunnable.rows import ExecRow, Origin
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
 STAGE = "exec"
@@ -19,9 +21,17 @@ class ExecResult:
     rows: list[ExecRow] = field(default_factory=list)
 
 
-def skipped(text: str, source: str, line: int, why: str | None) -> ExecRow:
+def skipped(
+    text: str, source: str, line: int, why: str | None, origin: Origin = "heuristic"
+) -> ExecRow:
     return ExecRow(
-        command=text, source=source, line=line, action="skip", reason=why, status="skipped"
+        command=text,
+        source=source,
+        line=line,
+        action="skip",
+        reason=why,
+        status="skipped",
+        origin=origin,
     )
 
 
@@ -33,28 +43,40 @@ def run_entry_points(
     env: dict[str, str],
     noise: list[str],
     runs: int,
+    found: list[Found] | None = None,
+    trace: LLMTrace | None = None,
 ) -> ExecResult:
-    """Runs the documented commands `runs` times each. A failed first run is not repeated."""
+    """Runs the documented commands `runs` times each. A failed first run is not repeated.
+
+    `found` replaces the README scan, for a list merged with commands the model found; their
+    runs carry `trace`, so the baseline verdict leaves out what they show.
+    """
     res = ExecResult()
-    cands = readme.candidates(repo)
+    if found is None:
+        found = [Found(c, "heuristic") for c in readme.candidates(repo)]
+    cands = [x.cand for x in found]
     eps = adapter.entry_points(det, repo, cands)
     started = 0
-    for c, ep in zip(cands, eps, strict=True):
+    for x, ep in zip(found, eps, strict=True):
+        c, origin = x.cand, x.origin
         if ep.action == "skip":
-            res.rows.append(skipped(c.text, ep.source, ep.line, ep.reason))
+            res.rows.append(skipped(c.text, ep.source, ep.line, ep.reason, origin))
             continue
         if sb.left() <= 0:
             why = "run budget spent"
-            res.rows.append(skipped(c.text, ep.source, ep.line, why))
+            res.rows.append(skipped(c.text, ep.source, ep.line, why, origin))
             res.outcome.inconclusive.append(Inconclusive(item=f"command `{c.text}`", reason=why))
             continue
         if started >= MAX_RUN:
             why = f"over the limit of {MAX_RUN} commands"
-            res.rows.append(skipped(c.text, ep.source, ep.line, why))
+            res.rows.append(skipped(c.text, ep.source, ep.line, why, origin))
             continue
         started += 1
-        base = {"command": c.text, "source": ep.source, "line": ep.line}
-        res.rows.append(run_one(sb, adapter, env, noise, runs, c.text, ep.argv, base, res.outcome))
+        base = {"command": c.text, "source": ep.source, "line": ep.line, "origin": origin}
+        llm = trace if origin == "llm" else None
+        res.rows.append(
+            run_one(sb, adapter, env, noise, runs, c.text, ep.argv, base, res.outcome, llm)
+        )
     if started:
         res.outcome.checks.append("entry_points")
     return res
@@ -70,6 +92,7 @@ def run_one(
     argv: list[str],
     base: dict[str, object],
     out: Outcome,
+    llm: LLMTrace | None = None,
 ) -> ExecRow:
     ids: list[str] = []
     codes: list[int | None] = []
@@ -87,7 +110,7 @@ def run_one(
         )
 
     for i in range(runs):
-        e = sb.run("exec", argv, env, STAGE, capture=noise)
+        e = sb.run("exec", argv, env, STAGE, capture=noise, llm=llm)
         ids.append(e.id)
         codes.append(e.exit_code)
         if timed_out(e) or killed(e):

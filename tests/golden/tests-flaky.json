@@ -1,4 +1,26 @@
 {
+  "agent": {
+    "budget": null,
+    "cached": 0,
+    "invalid": 0,
+    "mode": "disabled",
+    "model": null,
+    "notes": [],
+    "prompts": [],
+    "reason": null,
+    "retries": 0,
+    "stop": null,
+    "truncated": 0,
+    "used": null
+  },
+  "baseline": {
+    "counts": {
+      "high": 1,
+      "medium": 1
+    },
+    "excluded": [],
+    "verdict": "PASS_WITH_WARNINGS"
+  },
   "checks": [
     {
       "check": "install",
@@ -86,6 +108,7 @@
       "command": "pip install .[test]",
       "exit_codes": [],
       "line": 7,
+      "origin": "heuristic",
       "reason": "installs packages or creates an environment",
       "runs": [],
       "source": "README.md",
@@ -97,6 +120,7 @@
       "command": "pytest",
       "exit_codes": [],
       "line": 8,
+      "origin": "heuristic",
       "reason": "runs the test suite, which is audited separately",
       "runs": [],
       "source": "README.md",
@@ -117,6 +141,7 @@
   ],
   "inconclusive": [],
   "packages": 6,
+  "repair": null,
   "run": {
     "adapter": "python",
     "language_version": "3.13",
@@ -126,5 +151,6 @@
     "license": null,
     "tree_sha256": "88d89927c9436f481034edd0c7def8cbf8a0a7e7a8fb4328c6dded317311ffb3"
   },
+  "summary": null,
   "verdict": "PASS_WITH_WARNINGS"
 }

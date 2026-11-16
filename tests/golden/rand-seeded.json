@@ -1,4 +1,23 @@
 {
+  "agent": {
+    "budget": null,
+    "cached": 0,
+    "invalid": 0,
+    "mode": "disabled",
+    "model": null,
+    "notes": [],
+    "prompts": [],
+    "reason": null,
+    "retries": 0,
+    "stop": null,
+    "truncated": 0,
+    "used": null
+  },
+  "baseline": {
+    "counts": {},
+    "excluded": [],
+    "verdict": "PASS"
+  },
   "checks": [
     {
       "check": "install",
@@ -293,6 +312,7 @@
       "command": "pip install .[test]",
       "exit_codes": [],
       "line": 7,
+      "origin": "heuristic",
       "reason": "installs packages or creates an environment",
       "runs": [],
       "source": "README.md",
@@ -310,6 +330,7 @@
         0
       ],
       "line": 8,
+      "origin": "heuristic",
       "reason": null,
       "runs": [
         "e0019",
@@ -322,6 +343,7 @@
   "findings": [],
   "inconclusive": [],
   "packages": 6,
+  "repair": null,
   "run": {
     "adapter": "python",
     "language_version": "3.13",
@@ -331,6 +353,7 @@
     "license": null,
     "tree_sha256": "eab3371b748d00d7f745055982fb409b9bb50a91fcad2dde41a12b368494228c"
   },
+  "summary": null,
   "test_runs": {
     "kinds": [
       "suite",

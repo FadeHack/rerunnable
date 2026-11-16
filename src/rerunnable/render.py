@@ -11,7 +11,7 @@ from typing import Literal
 
 from rerunnable.evidence import Evidence
 from rerunnable.findings import Finding, Severity, Verdict, counts
-from rerunnable.report import CheckRow, Report
+from rerunnable.report import CheckRow, HintRow, Report
 from rerunnable.rows import TestRuns
 
 MD = "report.md"
@@ -82,9 +82,11 @@ DEP = {
 BAD = {"differs", "only_in_one_run", "failed", "undeclared", "missing", "not_installed"}
 STOPPED = "Not checked: the audit stopped before this stage."
 SECTIONS = [
+    ("summary", "Summary"),
     ("findings", "Findings"),
     ("inconclusive", "Inconclusive"),
     ("checks", "Checks"),
+    ("repair", "After repair"),
     ("commands", "Commands"),
     ("outputs", "Outputs"),
     ("tests", "Tests"),
@@ -99,6 +101,23 @@ SETUP = {"version", "volume", "network", "rm", "ps", "image", "inspect", "kill"}
 PRINT_HINT = "To save a PDF, print this page: Ctrl+P, or Cmd+P on a Mac."
 POLICY = "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'"
 STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200]
+CHANGE = {
+    "applied": ("Applied", "ok"),
+    "not_applied": ("Did not apply", "bad"),
+    "not_needed": ("Not needed", "muted"),
+}
+FOUND = "found by the model"
+NO_PART = "It played no part in the verdict."
+NO_MODEL = "Not attempted: no model is configured, so this audit ran in baseline mode."
+NOT_NEEDED = "Not attempted: the audit found nothing a change to the repository could fix."
+NOT_RERUN = "No change took effect, so nothing was rerun."
+INTACT = (
+    "The original working copy was left unchanged; its tree SHA-256 was checked after the rerun."
+)
+CHANGED = (
+    "The original working copy changed during the repair, so the after-repair result "
+    "cannot be trusted."
+)
 
 
 def h(s: object) -> str:
@@ -179,11 +198,14 @@ def is_setup(e: Evidence, keep: set[str]) -> bool:
     return c[1] in SETUP or (c[1] == "run" and "-d" in c)
 
 
-def split_evidence(r: Report) -> tuple[list[Evidence], list[Evidence]]:
+def split_evidence(r: Report) -> tuple[list[Evidence], list[Evidence], list[Evidence]]:
+    """Main records, sandbox setup and cleanup, and model calls."""
     keep = cited(r)
-    main = [e for e in r.evidence if not is_setup(e, keep)]
-    setup = [e for e in r.evidence if is_setup(e, keep)]
-    return main, setup
+    calls = [e for e in r.evidence if is_call(e)]
+    rest = [e for e in r.evidence if not is_call(e)]
+    main = [e for e in rest if not is_setup(e, keep)]
+    setup = [e for e in rest if is_setup(e, keep)]
+    return main, setup, calls
 
 
 def scope(r: Report) -> str:
@@ -215,6 +237,90 @@ def headline(r: Report) -> str:
 
 def plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def present(r: Report) -> list[tuple[str, str]]:
+    return [(k, v) for k, v in SECTIONS if k != "summary" or r.summary is not None]
+
+
+def ids_by_number(r: Report) -> dict[str, int]:
+    return {f.id: n for n, f in enumerate(r.findings, 1)}
+
+
+def baseline_line(r: Report) -> str | None:
+    if r.agent.mode != "agent":
+        return None
+    line = f"Baseline verdict, from deterministic evidence only: {VERDICT[r.baseline.verdict]}."
+    num = ids_by_number(r)
+    out = [f"F{num[i]}" for i in r.baseline.excluded if i in num]
+    if out:
+        which = "cites" if len(out) == 1 else "cite"
+        line += f" It leaves out {', '.join(out)}, which {which} evidence from the model."
+    return line
+
+
+def after_word(r: Report) -> str | None:
+    """The after-repair verdict, as a short phrase for the verdict block."""
+    x = r.repair
+    if x is None or x.verdict is None or not x.headline:
+        return None
+    return f"{VERDICT[x.verdict]} on the patched copy"
+
+
+def repair_empty(r: Report) -> str | None:
+    if r.agent.mode != "agent":
+        return NO_MODEL
+    if r.repair is None or not r.repair.changes:
+        if r.agent.stop is None:
+            return NOT_NEEDED
+        return f"The agent stopped without changing the repository: {r.agent.reason}."
+    return None
+
+
+def repair_lead(r: Report) -> str:
+    x = r.repair
+    assert x is not None
+    if x.verdict is None or not x.headline:
+        return NOT_RERUN
+    head = x.headline[0].upper() + x.headline[1:]
+    return (
+        f"{head}. The audit reran its deterministic checks on a patched copy "
+        f"and got {VERDICT[x.verdict]}."
+    )
+
+
+def agent_rows(r: Report) -> list[tuple[str, str]]:
+    a = r.agent
+    rows = [("Model", a.model or "unknown")]
+    if a.used and a.budget:
+        rows += [
+            ("Steps", f"{a.used.steps} of {a.budget.steps}"),
+            ("Model calls", f"{a.used.calls} of {a.budget.calls}"),
+            ("Time", f"{dur(a.used.seconds)} of {dur(a.budget.seconds)}"),
+        ]
+    if a.retries or a.invalid:
+        rows.append(("Retries", f"{a.retries}, {a.invalid} invalid"))
+    if a.stop:
+        rows.append(("Stopped", f"{a.stop}: {a.reason}" if a.reason else a.stop))
+    return rows
+
+
+def hints_for(r: Report) -> dict[str, list[HintRow]]:
+    out: dict[str, list[HintRow]] = {}
+    for x in r.hints:
+        for fid in x.findings:
+            out.setdefault(fid, []).append(x)
+    return out
+
+
+def summary_by(r: Report) -> str:
+    s = r.summary
+    assert s is not None
+    return f"Written by the model {s.model} ({s.prompt}) from the verdict and findings. {NO_PART}"
+
+
+def is_call(e: Evidence) -> bool:
+    return e.stage == "llm"
 
 
 def commands_empty(r: Report) -> str | None:
@@ -303,10 +409,12 @@ def md_table(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
-def md_finding(f: Finding, n: int) -> str:
-    parts = [f"### F{n}. {f.severity.capitalize()}: {f.title}", f.detail.strip()]
+def md_finding(f: Finding, n: int, hints: list[HintRow] | None = None, tag: str = "F") -> str:
+    parts = [f"### {tag}{n}. {f.severity.capitalize()}: {f.title}", f.detail.strip()]
     if f.hint:
         parts.append(f"Suggested fix: {f.hint}")
+    for x in hints or []:
+        parts.append(f"Suggested cause ({x.model}, not part of the verdict): {x.cause}")
     parts.append(f"Evidence: {', '.join(f.evidence)} ({f.stage})")
     return "\n\n".join(parts)
 
@@ -317,9 +425,22 @@ def to_markdown(r: Report) -> str:
     out.append(scope(r))
     who = f"Commit {md_code(r.run.commit[:12])}" if r.run.commit else "Not a git repository"
     out.append(f"{headline(r)} {who}, run {r.run.run_id}, rerunnable {r.run.tool_version}.")
+    line = baseline_line(r)
+    if line:
+        out.append(line)
+    word = after_word(r)
+    if word and r.repair and r.repair.headline:
+        out.append(f"After repair: {r.repair.headline}, {word}.")
+
+    if r.summary is not None:
+        out.append("## Summary")
+        out.append(r.summary.text)
+        out.append(f"_{summary_by(r)}_")
 
     out.append("## Findings")
-    out += [md_finding(f, n) for n, f in enumerate(r.findings, 1)] or ["No findings."]
+    hints = hints_for(r)
+    found = [md_finding(f, n, hints.get(f.id)) for n, f in enumerate(r.findings, 1)]
+    out += found or ["No findings."]
 
     out.append("## Inconclusive")
     if r.inconclusive:
@@ -337,6 +458,9 @@ def to_markdown(r: Report) -> str:
         "\n".join(f"- {RESULT[c.outcome][0]}: {CHECKS.get(c.check, c.check)}" for c in r.checks)
     )
 
+    out.append("## After repair")
+    out += md_repair(r)
+
     out.append("## Commands")
     empty = commands_empty(r)
     if empty:
@@ -346,9 +470,8 @@ def to_markdown(r: Report) -> str:
         for x in r.execution or []:
             codes = ", ".join("none" if c is None else str(c) for c in x.exit_codes)
             state = EXEC[x.status] + (f": {x.reason}" if x.reason else "")
-            rows.append(
-                [md_code(x.command), f"{x.source}:{x.line}", state, codes, ", ".join(x.runs)]
-            )
+            where = f"{x.source}:{x.line}" + (f" ({FOUND})" if x.origin == "llm" else "")
+            rows.append([md_code(x.command), where, state, codes, ", ".join(x.runs)])
         out.append(md_table(["Command", "From", "Result", "Exit codes", "Evidence"], rows))
 
     out.append("## Outputs")
@@ -408,7 +531,7 @@ def to_markdown(r: Report) -> str:
         out.append(md_table(["Stage", "Steps", "Time"], rows))
 
     out.append("## Evidence")
-    main, setup = split_evidence(r)
+    main, setup, calls = split_evidence(r)
     rows = []
     for e in main:
         what = shown(e, r)
@@ -418,10 +541,45 @@ def to_markdown(r: Report) -> str:
     if setup:
         n = plural(len(setup), "setup and cleanup step")
         out.append(f"{n} for the sandbox are left out here. They are listed in report.json.")
+    if calls:
+        n = plural(len(calls), "model call")
+        verb = "is" if len(calls) == 1 else "are"
+        out.append(f"{n} {verb} left out here. They are listed in report.json.")
 
     out.append("## Run details")
     out.append("\n".join(f"- {k}: {v}" for k, v in details(r)))
     return "\n\n".join(out) + "\n"
+
+
+def md_repair(r: Report) -> list[str]:
+    why = repair_empty(r)
+    if why:
+        return [why]
+    x = r.repair
+    assert x is not None
+    out = [repair_lead(r)]
+    if x.verdict is not None:
+        out.append(INTACT if x.intact else CHANGED)
+    out.append("### Changes")
+    for n, c in enumerate(x.changes, 1):
+        word = CHANGE[c.status][0]
+        line = f"Change {n}: {word} ({c.evidence})" + (f". {c.reason}" if c.reason else "")
+        out.append(line)
+        if c.status != "not_applied":
+            out.append(f"```diff\n{c.diff.rstrip()}\n```")
+    if x.verdict is not None:
+        out.append("### Findings after repair")
+        out += [md_finding(f, n, tag="A") for n, f in enumerate(x.findings, 1)] or [
+            "No findings on the patched copy."
+        ]
+    if x.inconclusive:
+        out.append("\n".join(f"- {i.item}: {i.reason}" for i in x.inconclusive))
+    out.append("### Agent")
+    out.append("\n".join(f"- {k}: {v}" for k, v in agent_rows(r)))
+    if r.agent.notes:
+        out.append("Agent notes. Written by the model, not part of the verdict:")
+        out.append("\n".join(f"- {t}" for t in r.agent.notes))
+    return out
 
 
 def details(r: Report) -> list[tuple[str, str]]:
@@ -441,9 +599,11 @@ def details(r: Report) -> list[tuple[str, str]]:
         ("rerunnable", m.tool_version),
         ("Docker", m.docker_version or "unknown"),
         ("Host", f"{m.host_os} {m.host_arch}"),
-        ("LLM", m.llm),
+        ("Model", r.agent.model or "none (baseline mode)"),
         ("Schema", r.schema_version),
     ]
+    if r.agent.prompts:
+        rows.insert(-1, ("Prompts", ", ".join(r.agent.prompts)))
     return rows
 
 
@@ -454,14 +614,20 @@ def cite(ids: list[str]) -> str:
     return " ".join(f'<a href="#{h(i)}">[{h(i)}]</a>' for i in ids)
 
 
-def html_finding(f: Finding, n: int) -> str:
+def html_finding(f: Finding, n: int, hints: list[HintRow] | None = None, tag: str = "F") -> str:
     sev = f.severity.value
     hint = f'<p class="hint"><span>Suggested fix</span> {inline(f.hint)}</p>' if f.hint else ""
+    for x in hints or []:
+        hint += (
+            f'<p class="hint"><span>Suggested cause</span> {inline(x.cause)} '
+            f'<span class="by">({h(x.model)}, not part of the verdict) '
+            f"{cite(x.evidence)}</span></p>"
+        )
     return (
         f'<article class="finding sev-{sev}" id="{h(f.id)}">'
         f'<p class="sev"><span class="mark" aria-hidden="true">{MARK[f.severity]}</span>'
         f'{sev.capitalize()}<span class="stage">{h(f.stage)}</span></p>'
-        f'<h3><span class="fid">F{n}</span> {inline(f.title)}</h3>'
+        f'<h3><span class="fid">{tag}{n}</span> {inline(f.title)}</h3>'
         f'<div class="detail">{prose(f.detail)}</div>{hint}'
         f'<p class="cite">Evidence {cite(f.evidence)}</p></article>'
     )
@@ -490,8 +656,21 @@ def empty(text: str) -> str:
     return f'<p class="empty">{h(text)}</p>'
 
 
+def sec_summary(r: Report) -> str:
+    s = r.summary
+    if s is None:
+        return ""
+    by = (
+        f"Written by the model <code>{h(s.model)}</code> ({h(s.prompt)}) from the verdict and "
+        f"findings. {NO_PART} {cite(s.evidence)}"
+    )
+    return f'<p class="summary">{h(s.text)}</p><p class="by">{by}</p>'
+
+
 def sec_findings(r: Report) -> str:
-    return "".join(html_finding(f, n) for n, f in enumerate(r.findings, 1)) or empty("No findings.")
+    hints = hints_for(r)
+    found = "".join(html_finding(f, n, hints.get(f.id)) for n, f in enumerate(r.findings, 1))
+    return found or empty("No findings.")
 
 
 def sec_inconclusive(r: Report) -> str:
@@ -516,6 +695,49 @@ def sec_checks(r: Report) -> str:
     return f'<ul class="checks">{items}</ul>'
 
 
+def sec_repair(r: Report) -> str:
+    why = repair_empty(r)
+    if why:
+        return empty(why)
+    x = r.repair
+    assert x is not None
+    tone = TONE[x.verdict] if x.verdict else "unknown"
+    out = f'<p class="after-lead tone-{tone}">{h(repair_lead(r))}</p>'
+    if x.verdict is not None:
+        cls = "ok" if x.intact else "bad"
+        out += f'<p class="intact {cls}">{h(INTACT if x.intact else CHANGED)}</p>'
+    items = ""
+    for n, c in enumerate(x.changes, 1):
+        word, st = CHANGE[c.status]
+        why_not = f'<span class="reason">{inline(c.reason)}</span>' if c.reason else ""
+        diff = ""
+        if c.status != "not_applied":
+            diff = f"<details><summary>Diff</summary><pre>{h(c.diff)}</pre></details>"
+        items += (
+            f'<li><span class="status {st}">{word}</span> Change {n} '
+            f'<span class="cite">{cite([c.evidence])}</span>{why_not}{diff}</li>'
+        )
+    out += f'<h3>Changes</h3><ol class="changes">{items}</ol>'
+    if x.verdict is not None:
+        found = "".join(html_finding(f, n, tag="A") for n, f in enumerate(x.findings, 1))
+        out += "<h3>Findings after repair</h3>" + (
+            found or empty("No findings on the patched copy.")
+        )
+    if x.inconclusive:
+        li = "".join(
+            f"<li><strong>{h(i.item)}</strong>: {inline(i.reason)}</li>" for i in x.inconclusive
+        )
+        out += f'<ul class="plain">{li}</ul>'
+    out += "<h3>Agent</h3>" + dl(agent_rows(r), {"Model"})
+    if r.agent.notes:
+        li = "".join(f"<li>{inline(t)}</li>" for t in r.agent.notes)
+        out += (
+            '<p class="note">Agent notes. Written by the model, not part of the verdict.</p>'
+            f'<ul class="notes">{li}</ul>'
+        )
+    return out
+
+
 def sec_commands(r: Report) -> str:
     why = commands_empty(r)
     if why:
@@ -526,10 +748,13 @@ def sec_commands(r: Report) -> str:
         state = status(x.status, EXEC[x.status])
         if x.reason:
             state += f'<span class="reason">{inline(x.reason)}</span>'
+        where = f"{h(x.source)}:{x.line}"
+        if x.origin == "llm":
+            where += f'<span class="reason">{FOUND}</span>'
         rows.append(
             [
                 f"<code>{h(x.command)}</code>",
-                f"{h(x.source)}:{x.line}",
+                where,
                 state,
                 h(codes),
                 cite(x.runs) or "none",
@@ -744,13 +969,19 @@ def evidence_table(es: list[Evidence], r: Report) -> str:
 def sec_evidence(r: Report) -> str:
     if not r.evidence:
         return empty("No evidence was recorded.")
-    main, setup = split_evidence(r)
+    main, setup, calls = split_evidence(r)
     out = evidence_table(main, r)
     if setup:
         n = plural(len(setup), "setup and cleanup step")
         out += (
             f'<details class="setup"><summary>{n} for the sandbox</summary>'
             f"{evidence_table(setup, r)}</details>"
+        )
+    if calls:
+        n = plural(len(calls), "model call")
+        out += (
+            f'<details class="setup calls"><summary>{n}, with the prompt and reply of each'
+            f"</summary>{evidence_table(calls, r)}</details>"
         )
     return out
 
@@ -760,9 +991,11 @@ def sec_run(r: Report) -> str:
 
 
 BUILD = {
+    "summary": sec_summary,
     "findings": sec_findings,
     "inconclusive": sec_inconclusive,
     "checks": sec_checks,
+    "repair": sec_repair,
     "commands": sec_commands,
     "outputs": sec_outputs,
     "tests": sec_tests,
@@ -786,7 +1019,7 @@ def nav(r: Report) -> str:
         + (f' <span class="count">{n[k]}</span>' if n.get(k) else "")
         + (f'<ol class="sub">{subs}</ol>' if k == "findings" and subs else "")
         + "</li>"
-        for k, v in SECTIONS
+        for k, v in present(r)
     )
     return f'<nav class="toc" aria-label="Contents"><p>Contents</p><ol>{items}</ol></nav>'
 
@@ -801,8 +1034,18 @@ def to_html(r: Report) -> str:
     sections = "".join(
         f'<section id="{k}" aria-labelledby="{k}-h"><h2 id="{k}-h">{h(v)}</h2>'
         f"{BUILD[k](r)}</section>"
-        for k, v in SECTIONS
+        for k, v in present(r)
     )
+    extra = ""
+    line = baseline_line(r)
+    if line:
+        extra += f'<p class="baseline">{h(line)}</p>'
+    word = after_word(r)
+    if word and r.repair and r.repair.headline:
+        extra += (
+            f'<p class="after">After repair: <a href="#repair">{h(r.repair.headline)}</a>, '
+            f"{h(word)}.</p>"
+        )
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -830,7 +1073,7 @@ def to_html(r: Report) -> str:
 <p class="lead">{h(LEAD[r.verdict])}</p>
 <p class="scope">{h(scope(r))}</p>
 <p class="tally">{h(headline(r))}</p>
-</section>
+{extra}</section>
 {sections}
 </main>
 <footer class="foot"><p>Generated by rerunnable {h(m.tool_version)} from <code>report.json</code>,
@@ -909,6 +1152,19 @@ color:var(--tone);letter-spacing:.01em}
 .verdict .lead{margin:.5rem 0 0;max-width:40rem;font:1.125rem/1.5 var(--serif)}
 .verdict .scope{margin:.75rem 0 0;max-width:40rem}
 .verdict .tally{margin:.5rem 0 0;color:var(--muted)}
+.verdict .baseline,.verdict .after{margin:.5rem 0 0;max-width:40rem;font-size:.9375rem}
+.summary{max-width:44rem;margin:0;font:1.0625rem/1.6 var(--serif)}
+.by{max-width:44rem;margin:.5rem 0 0;color:var(--muted);font-size:.875rem}
+.by .cite,.hint .by{font-size:inherit}
+.hint .by{font-weight:400}
+.after-lead{max-width:44rem;margin:0;font:1.125rem/1.5 var(--serif);
+border-left:3px solid var(--tone);padding-left:.75rem}
+.intact{max-width:44rem;margin:.75rem 0 0;font-size:.9375rem}
+.intact.bad{color:var(--fail);font-weight:600}
+section h3{font-size:1.125rem;margin:1.5rem 0 .5rem}
+.changes{padding-left:1.5rem;margin:0;max-width:48rem}
+.changes li{margin:.5rem 0}
+.notes{margin:.25rem 0 0;padding-left:1.25rem;max-width:44rem}
 .print-hint{margin:.25rem 0 0;color:var(--muted);font-size:.8125rem}
 .fid{font-family:var(--sans);font-size:.8em;color:var(--muted);margin-right:.25rem}
 .toc .sub{display:none}

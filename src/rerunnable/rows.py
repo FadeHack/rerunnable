@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+Origin = Literal["heuristic", "llm"]
 Status = Literal[
     "identical", "within_tolerance", "equal_after_masking", "differs", "only_in_one_run"
 ]
@@ -28,6 +29,7 @@ class ExecRow(BaseModel):
     runs: list[str] = []
     exit_codes: list[int | None] = []
     status: Literal["ok", "failed", "inconclusive", "skipped"]
+    origin: Origin = "heuristic"
 
 
 class DetRow(BaseModel):

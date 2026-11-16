@@ -3,10 +3,12 @@ from pathlib import Path
 
 from fakes import FakeSandbox
 
-from rerunnable.adapters.base import Detection, FindingDraft
+from rerunnable.adapters.base import Candidate, Detection, FindingDraft
 from rerunnable.adapters.python import PythonAdapter
+from rerunnable.evidence import LLMTrace
 from rerunnable.execute import MAX_RUN, run_entry_points
 from rerunnable.findings import Category, Severity
+from rerunnable.llm.extract import Found
 
 A = PythonAdapter()
 DET = Detection(adapter="python", language_version="3.12", found={}, missing=[], layout={})
@@ -117,3 +119,31 @@ def test_budget_spent_skips_commands(tmp_path: Path) -> None:
         "command `python a.py`",
         "command `python b.py`",
     ]
+
+
+def test_model_found_commands_carry_their_origin(tmp_path: Path) -> None:
+    r = repo(tmp_path, "python fit.py")
+    (r / "README.md").write_text((r / "README.md").read_text() + "\nThen run python plot.py.\n")
+    found = [
+        Found(Candidate(text="python fit.py", file="README.md", line=2), "heuristic"),
+        Found(Candidate(text="python plot.py", file="README.md", line=5), "llm"),
+    ]
+    sb = FakeSandbox(tmp_path / "run", {"python plot.py": (1, "")})
+    trace = LLMTrace(model="m", prompt_version="extract@2")
+    res = run_entry_points(sb, A, DET, r, {}, [], 1, found=found, trace=trace)
+    assert [(x.command, x.origin) for x in res.rows] == [
+        ("python fit.py", "heuristic"),
+        ("python plot.py", "llm"),
+    ]
+    by_id = {e.id: e for e in sb.store.records}
+    assert by_id[res.rows[0].runs[0]].llm is None
+    assert by_id[res.rows[1].runs[0]].llm == trace
+    (f,) = res.outcome.findings
+    assert f.category == Category.ENTRY_POINT_FAILS
+    assert by_id[f.evidence[0]].llm == trace
+
+
+def test_rows_default_to_heuristic(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {})
+    res = go(sb, repo(tmp_path, "pip install .", "python fit.py"))
+    assert {x.origin for x in res.rows} == {"heuristic"}

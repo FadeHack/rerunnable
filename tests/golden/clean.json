@@ -1,4 +1,23 @@
 {
+  "agent": {
+    "budget": null,
+    "cached": 0,
+    "invalid": 0,
+    "mode": "disabled",
+    "model": null,
+    "notes": [],
+    "prompts": [],
+    "reason": null,
+    "retries": 0,
+    "stop": null,
+    "truncated": 0,
+    "used": null
+  },
+  "baseline": {
+    "counts": {},
+    "excluded": [],
+    "verdict": "PASS"
+  },
   "checks": [
     {
       "check": "install",
@@ -265,6 +284,7 @@
   "findings": [],
   "inconclusive": [],
   "packages": 6,
+  "repair": null,
   "run": {
     "adapter": "python",
     "language_version": "3.13",
@@ -274,6 +294,7 @@
     "license": null,
     "tree_sha256": "3c21a1c84b3b3197bd05674371af8e3520cf755ea028771b7c4fb3cf2a87e41b"
   },
+  "summary": null,
   "test_runs": {
     "kinds": [
       "suite",

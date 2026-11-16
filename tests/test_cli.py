@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 from rerunnable import cli, doctor
 from rerunnable.doctor import Check
 from rerunnable.findings import Verdict
-from rerunnable.report import Report, RunMeta
+from rerunnable.report import Baseline, Report, RunMeta
 
 runner = CliRunner()
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -80,6 +80,7 @@ def test_run_exit_codes(
     rep = Report(
         run=meta,
         verdict=Verdict(verdict),
+        baseline=Baseline(verdict=Verdict(verdict)),
         checks_run=[],
         checks_not_run=[],
         findings=[],

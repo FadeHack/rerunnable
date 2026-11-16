@@ -1,4 +1,25 @@
 {
+  "agent": {
+    "budget": null,
+    "cached": 0,
+    "invalid": 0,
+    "mode": "disabled",
+    "model": null,
+    "notes": [],
+    "prompts": [],
+    "reason": null,
+    "retries": 0,
+    "stop": null,
+    "truncated": 0,
+    "used": null
+  },
+  "baseline": {
+    "counts": {
+      "info": 1
+    },
+    "excluded": [],
+    "verdict": "INCONCLUSIVE"
+  },
   "checks": [
     {
       "check": "install",
@@ -87,6 +108,7 @@
     }
   ],
   "packages": null,
+  "repair": null,
   "run": {
     "adapter": null,
     "language_version": null,
@@ -96,6 +118,7 @@
     "license": null,
     "tree_sha256": "761b9dd369df650f250178b4aecfbcf5eb0d83c9bce829577b03a8c220ab1825"
   },
+  "summary": null,
   "test_runs": null,
   "tests": null,
   "verdict": "INCONCLUSIVE"

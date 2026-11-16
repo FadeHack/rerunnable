@@ -8,10 +8,10 @@ from pydantic import BaseModel, ConfigDict
 from rerunnable.adapters.base import TestSummary
 from rerunnable.deps import DepRow
 from rerunnable.evidence import Evidence
-from rerunnable.findings import RANK, Finding, Inconclusive, Severity, Verdict, verdict
+from rerunnable.findings import RANK, Category, Finding, Inconclusive, Severity, Verdict, verdict
 from rerunnable.rows import DetRow, ExecRow, TestRuns
 
-SCHEMA_VERSION = "0.4"
+SCHEMA_VERSION = "0.5"
 FILE = "report.json"
 CHECKS = ["dependencies", "determinism", "entry_points", "install", "tests"]
 # Pipeline order, and the stage whose findings decide each check.
@@ -56,7 +56,6 @@ class RunMeta(BaseModel):
     languages: dict[str, int] = {}
     adapter: str | None = None
     language_version: str | None = None
-    llm: str = "disabled"
     config: dict[str, Any] = {}
 
 
@@ -98,13 +97,107 @@ def check_rows(
     return rows
 
 
+class Budget(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    steps: int
+    calls: int
+    seconds: float
+
+
+class Agent(BaseModel):
+    """How the model took part. `stop` is None when the repair loop did not run."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mode: Literal["disabled", "agent"] = "disabled"
+    model: str | None = None
+    prompts: list[str] = []
+    budget: Budget | None = None
+    used: Budget | None = None
+    retries: int = 0
+    invalid: int = 0
+    truncated: int = 0
+    cached: int = 0
+    stop: Literal["done", "steps", "calls", "time", "error"] | None = None
+    reason: str | None = None
+    notes: list[str] = []
+
+
+class Baseline(BaseModel):
+    """The verdict from findings whose evidence has no LLM trace. `excluded` lists the rest."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    verdict: Verdict
+    counts: dict[Severity, int] = {}
+    excluded: list[str] = []
+
+
+class ChangeRow(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    evidence: str
+    status: Literal["applied", "not_applied", "not_needed"]
+    diff: str
+    reason: str | None = None
+
+
+class RepairResult(BaseModel):
+    """Changes the agent made to a copy, and the deterministic rerun on it (None: no rerun)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    changes: list[ChangeRow]
+    verdict: Verdict | None = None
+    headline: str | None = None
+    findings: list[Finding] = []
+    inconclusive: list[Inconclusive] = []
+    intact: bool = True
+
+
+class SummaryText(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    text: str
+    model: str
+    prompt: str
+    evidence: list[str]
+
+
+class HintRow(BaseModel):
+    """A suggested cause for findings, from the model. Never part of the verdict."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    findings: list[str]
+    category: Category
+    cause: str
+    model: str
+    evidence: list[str]
+
+
+def baseline(
+    findings: list[Finding], inconclusive: list[Inconclusive], evidence: list[Evidence]
+) -> Baseline:
+    llm = {e.id for e in evidence if e.llm is not None}
+    keep = [f for f in findings if not llm & set(f.evidence)]
+    gaps = [i for i in inconclusive if not llm & set(i.evidence)]
+    n: dict[Severity, int] = {}
+    for f in keep:
+        if f.scope == "as_is":
+            n[f.severity] = n.get(f.severity, 0) + 1
+    out = [f.id for f in findings if f not in keep]
+    return Baseline(verdict=verdict(keep, gaps), counts=n, excluded=out)
+
+
 class Report(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: str = SCHEMA_VERSION
     run: RunMeta
     verdict: Verdict
-    verdict_after_repair: Verdict | None = None
+    baseline: Baseline
     checks_run: list[str]
     checks_not_run: list[str]
     checks: list[CheckRow] = []
@@ -117,8 +210,11 @@ class Report(BaseModel):
     dependencies: list[DepRow] | None = None
     execution: list[ExecRow] | None = None
     determinism: list[DetRow] | None = None
+    agent: Agent = Agent()
+    repair: RepairResult | None = None
+    summary: SummaryText | None = None
+    hints: list[HintRow] = []
     evidence: list[Evidence]
-    summary: str | None = None
 
 
 def build(
@@ -135,19 +231,37 @@ def build(
     dependencies: list[DepRow] | None = None,
     execution: list[ExecRow] | None = None,
     determinism: list[DetRow] | None = None,
+    agent: Agent | None = None,
+    repair: RepairResult | None = None,
+    summary: SummaryText | None = None,
+    hints: list[HintRow] | None = None,
 ) -> Report:
     known = {e.id for e in evidence}
     refs = [(f.id, f.evidence) for f in findings]
     refs += [(i.item, i.evidence) for i in inconclusive]
+    if repair is not None:
+        refs += [(f"change {c.evidence}", [c.evidence]) for c in repair.changes]
+        refs += [(f.id, f.evidence) for f in repair.findings]
+        refs += [(i.item, i.evidence) for i in repair.inconclusive]
+    if summary is not None:
+        refs.append(("summary", summary.evidence))
+    for x in hints or []:
+        refs.append((f"hint for {', '.join(x.findings)}", x.evidence))
     for owner, ids in refs:
         missing = sorted(set(ids) - known)
         if missing:
             raise MissingEvidence(f"{owner} references unknown evidence {', '.join(missing)}")
+    fids = {f.id for f in findings}
+    for x in hints or []:
+        gone = sorted(set(x.findings) - fids)
+        if gone:
+            raise MissingEvidence(f"hint references unknown finding {', '.join(gone)}")
     fs = sorted(findings, key=lambda f: (RANK[f.severity], f.category, f.id))
     ran = sorted(set(checks_run))
     return Report(
         run=meta,
         verdict=verdict(fs, inconclusive),
+        baseline=baseline(fs, inconclusive, evidence),
         checks_run=ran,
         checks_not_run=[c for c in CHECKS if c not in ran],
         checks=check_rows(fs, inconclusive, ran),
@@ -160,6 +274,10 @@ def build(
         dependencies=dependencies,
         execution=execution,
         determinism=determinism,
+        agent=agent or Agent(),
+        repair=repair,
+        summary=summary,
+        hints=hints or [],
         evidence=evidence,
     )
 

@@ -5,7 +5,6 @@ import shlex
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
 
 from rerunnable import readme
 from rerunnable.adapters.base import Candidate
@@ -15,14 +14,13 @@ from rerunnable.llm.ask import Asked, ask
 from rerunnable.llm.prompts import load
 from rerunnable.llm.provider import Provider
 from rerunnable.llm.schemas import EXTRACT, Extracted, Step
+from rerunnable.rows import Origin
 
 BUDGET = 12000
 MIN = 400
 NEAR = 3
 TOKEN = re.compile(r"[^\s`'\"()\[\]{}|;&,]+")
 TRAIL = ".:;,!?"
-
-Origin = Literal["heuristic", "llm"]
 
 
 @dataclass

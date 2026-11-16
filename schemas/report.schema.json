@@ -1,5 +1,180 @@
 {
   "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "description": "How the model took part. `stop` is None when the repair loop did not run.",
+      "properties": {
+        "budget": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Budget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "cached": {
+          "default": 0,
+          "title": "Cached",
+          "type": "integer"
+        },
+        "invalid": {
+          "default": 0,
+          "title": "Invalid",
+          "type": "integer"
+        },
+        "mode": {
+          "default": "disabled",
+          "enum": [
+            "disabled",
+            "agent"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "prompts": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Prompts",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "retries": {
+          "default": 0,
+          "title": "Retries",
+          "type": "integer"
+        },
+        "stop": {
+          "anyOf": [
+            {
+              "enum": [
+                "done",
+                "steps",
+                "calls",
+                "time",
+                "error"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stop"
+        },
+        "truncated": {
+          "default": 0,
+          "title": "Truncated",
+          "type": "integer"
+        },
+        "used": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Budget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Agent",
+      "type": "object"
+    },
+    "Baseline": {
+      "additionalProperties": false,
+      "description": "The verdict from findings whose evidence has no LLM trace. `excluded` lists the rest.",
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Severity"
+          },
+          "title": "Counts",
+          "type": "object"
+        },
+        "excluded": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Excluded",
+          "type": "array"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "verdict"
+      ],
+      "title": "Baseline",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "steps": {
+          "title": "Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "steps",
+        "calls",
+        "seconds"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
     "Category": {
       "enum": [
         "install_failed",
@@ -25,6 +200,47 @@
       ],
       "title": "Category",
       "type": "string"
+    },
+    "ChangeRow": {
+      "additionalProperties": false,
+      "properties": {
+        "diff": {
+          "title": "Diff",
+          "type": "string"
+        },
+        "evidence": {
+          "title": "Evidence",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "status": {
+          "enum": [
+            "applied",
+            "not_applied",
+            "not_needed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence",
+        "status",
+        "diff"
+      ],
+      "title": "ChangeRow",
+      "type": "object"
     },
     "CheckRow": {
       "additionalProperties": false,
@@ -382,6 +598,15 @@
           "title": "Line",
           "type": "integer"
         },
+        "origin": {
+          "default": "heuristic",
+          "enum": [
+            "heuristic",
+            "llm"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
         "reason": {
           "anyOf": [
             {
@@ -528,6 +753,46 @@
       "title": "Finding",
       "type": "object"
     },
+    "HintRow": {
+      "additionalProperties": false,
+      "description": "A suggested cause for findings, from the model. Never part of the verdict.",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "cause": {
+          "title": "Cause",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "findings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "findings",
+        "category",
+        "cause",
+        "model",
+        "evidence"
+      ],
+      "title": "HintRow",
+      "type": "object"
+    },
     "Inconclusive": {
       "additionalProperties": false,
       "properties": {
@@ -587,6 +852,68 @@
         "prompt_version"
       ],
       "title": "LLMTrace",
+      "type": "object"
+    },
+    "RepairResult": {
+      "additionalProperties": false,
+      "description": "Changes the agent made to a copy, and the deterministic rerun on it (None: no rerun).",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/ChangeRow"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "findings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "headline": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Headline"
+        },
+        "inconclusive": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Inconclusive"
+          },
+          "title": "Inconclusive",
+          "type": "array"
+        },
+        "intact": {
+          "default": true,
+          "title": "Intact",
+          "type": "boolean"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "changes"
+      ],
+      "title": "RepairResult",
       "type": "object"
     },
     "RunMeta": {
@@ -691,11 +1018,6 @@
           "default": null,
           "title": "License"
         },
-        "llm": {
-          "default": "disabled",
-          "title": "Llm",
-          "type": "string"
-        },
         "ref": {
           "anyOf": [
             {
@@ -772,6 +1094,38 @@
       ],
       "title": "Severity",
       "type": "string"
+    },
+    "SummaryText": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "model",
+        "prompt",
+        "evidence"
+      ],
+      "title": "SummaryText",
+      "type": "object"
     },
     "TestRow": {
       "additionalProperties": false,
@@ -904,6 +1258,26 @@
   },
   "additionalProperties": false,
   "properties": {
+    "agent": {
+      "$ref": "#/$defs/Agent",
+      "default": {
+        "budget": null,
+        "cached": 0,
+        "invalid": 0,
+        "mode": "disabled",
+        "model": null,
+        "notes": [],
+        "prompts": [],
+        "reason": null,
+        "retries": 0,
+        "stop": null,
+        "truncated": 0,
+        "used": null
+      }
+    },
+    "baseline": {
+      "$ref": "#/$defs/Baseline"
+    },
     "checks": {
       "default": [],
       "items": {
@@ -1009,6 +1383,14 @@
       "title": "Findings",
       "type": "array"
     },
+    "hints": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/HintRow"
+      },
+      "title": "Hints",
+      "type": "array"
+    },
     "inconclusive": {
       "items": {
         "$ref": "#/$defs/Inconclusive"
@@ -1016,25 +1398,35 @@
       "title": "Inconclusive",
       "type": "array"
     },
+    "repair": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RepairResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "run": {
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.4",
+      "default": "0.5",
       "title": "Schema Version",
       "type": "string"
     },
     "summary": {
       "anyOf": [
         {
-          "type": "string"
+          "$ref": "#/$defs/SummaryText"
         },
         {
           "type": "null"
         }
       ],
-      "default": null,
-      "title": "Summary"
+      "default": null
     },
     "test_runs": {
       "anyOf": [
@@ -1060,22 +1452,12 @@
     },
     "verdict": {
       "$ref": "#/$defs/Verdict"
-    },
-    "verdict_after_repair": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Verdict"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
     }
   },
   "required": [
     "run",
     "verdict",
+    "baseline",
     "checks_run",
     "checks_not_run",
     "findings",

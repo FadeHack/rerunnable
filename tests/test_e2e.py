@@ -67,6 +67,10 @@ def stable(r: dict[str, Any]) -> dict[str, Any]:
     run, det = r["run"], r["determinism"]
     return {
         "verdict": r["verdict"],
+        "baseline": r["baseline"],
+        "agent": r["agent"],
+        "repair": r["repair"],
+        "summary": r["summary"],
         "checks_run": r["checks_run"],
         "checks_not_run": r["checks_not_run"],
         "checks": r["checks"],

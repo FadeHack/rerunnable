@@ -6,10 +6,21 @@ from typer.testing import CliRunner
 from rerunnable import cli
 from rerunnable.adapters.base import TestSummary
 from rerunnable.deps import DepRow
-from rerunnable.evidence import Store
-from rerunnable.findings import Category, Inconclusive, make
+from rerunnable.evidence import LLMTrace, Store
+from rerunnable.findings import Category, Inconclusive, Verdict, make
 from rerunnable.render import short_command, to_html, to_markdown, write_all
-from rerunnable.report import Report, RunMeta, build, write
+from rerunnable.report import (
+    Agent,
+    Budget,
+    ChangeRow,
+    HintRow,
+    RepairResult,
+    Report,
+    RunMeta,
+    SummaryText,
+    build,
+    write,
+)
 from rerunnable.rows import DetRow, ExecRow, TestRow, TestRuns
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -267,3 +278,228 @@ def test_write_all_and_cli(tmp_path: Path) -> None:
 def test_cli_report_missing_dir(tmp_path: Path) -> None:
     res = CliRunner().invoke(cli.app, ["report", str(tmp_path / "nope")])
     assert res.exit_code != 0
+
+
+TRACE = LLMTrace(model="vendor/m-1", prompt_version="step@2")
+DIFF = '--- a/fit.py\n+++ b/fit.py\n@@ -1 +1 @@\n-open("/data/x")\n+open("data/x")\n'
+
+
+def agent_report(tmp_path: Path, **kw: object) -> Report:
+    s = Store(tmp_path, tool_version="0.1.0")
+    a = s.record(
+        "exec",
+        T0,
+        T0,
+        command=["docker", "run", "img", "python", "fit.py"],
+        image="img",
+        exit_code=1,
+    )
+    m = s.record(
+        "exec",
+        T0,
+        T0,
+        command=["docker", "run", "img", "python", "plot.py"],
+        image="img",
+        exit_code=1,
+        llm=TRACE,
+    )
+    p = s.record("agent", T0, T0, note="patch", llm=TRACE)
+    q = s.record("agent", T0, T0, note="patch", llm=TRACE)
+    c = s.record("llm", T0, T0, note="call", llm=TRACE)
+    f1 = make(
+        Category.ENTRY_POINT_FAILS,
+        "Documented command fails: `python fit.py`",
+        "d",
+        [a.id],
+        stage="exec",
+    )
+    f2 = make(
+        Category.ENTRY_POINT_FAILS,
+        "Documented command fails: `python plot.py`",
+        "d",
+        [m.id],
+        stage="exec",
+    )
+    after = make(
+        Category.UNPINNED_OR_LOOSE_DEPENDENCY,
+        "1 dependency is not pinned",
+        "d",
+        [a.id],
+        stage="deps",
+        scope="after_repair",
+    )
+    ex = [
+        ExecRow(
+            command="python fit.py",
+            source="README.md",
+            line=3,
+            action="run",
+            runs=[a.id],
+            exit_codes=[1],
+            status="failed",
+        ),
+        ExecRow(
+            command="python plot.py",
+            source="README.md",
+            line=9,
+            action="run",
+            runs=[m.id],
+            exit_codes=[1],
+            status="failed",
+            origin="llm",
+        ),
+    ]
+    args: dict[str, object] = {
+        "checks_run": ["entry_points"],
+        "execution": ex,
+        "agent": Agent(
+            mode="agent",
+            model="vendor/m-1",
+            prompts=["extract@2", "step@2", "summary@2"],
+            budget=Budget(steps=25, calls=40, seconds=600),
+            used=Budget(steps=6, calls=7, seconds=40),
+            retries=1,
+            stop="done",
+            reason="fixed the path",
+            notes=["The data path was absolute."],
+        ),
+        "repair": RepairResult(
+            changes=[
+                ChangeRow(evidence=p.id, status="applied", diff=DIFF),
+                ChangeRow(
+                    evidence=q.id, status="not_applied", diff="x", reason="patch does not apply"
+                ),
+            ],
+            verdict=Verdict.PASS_WITH_WARNINGS,
+            headline="reproducible after 1 change",
+            findings=[after],
+        ),
+        "summary": SummaryText(
+            text="FAIL as published. " + EVIL,
+            model="vendor/m-1",
+            prompt="summary@2",
+            evidence=[c.id],
+        ),
+        "hints": [
+            HintRow(
+                findings=[f1.id],
+                category=Category.HARDCODED_ABSOLUTE_PATH,
+                cause="opens /data/x",
+                model="vendor/m-1",
+                evidence=[c.id],
+            )
+        ],
+    } | kw
+    return build(meta(), [f1, f2], [], s.records, **args)  # type: ignore[arg-type]
+
+
+def test_baseline_mode_has_no_model_parts(tmp_path: Path) -> None:
+    r = report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    assert 'id="summary"' not in page and "## Summary" not in md
+    assert "Baseline verdict" not in page and "Baseline verdict" not in md
+    assert 'href="#repair"' in page and 'id="repair"' in page
+    assert "Not attempted: no model is configured" in page
+    assert "## After repair\n\nNot attempted: no model is configured" in md
+    assert page.index('id="checks"') < page.index('id="repair"') < page.index('id="commands"')
+    assert "- Model: none (baseline mode)" in md
+
+
+def test_baseline_line_under_the_verdict(tmp_path: Path) -> None:
+    r = agent_report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    assert r.verdict == Verdict.FAIL and r.baseline.verdict == Verdict.FAIL
+    line = page[page.index('class="baseline"') :]
+    assert line.index("Baseline verdict, from deterministic evidence only") < line.index("</p>")
+    assert page.index('class="baseline"') < page.index("</section>")
+    n = 1 + [f.id for f in r.findings].index(r.baseline.excluded[0])
+    assert f"It leaves out F{n}, which cites evidence from the model." in page
+    assert "Baseline verdict, from deterministic evidence only: FAIL." in md
+    assert 'After repair: <a href="#repair">reproducible after 1 change</a>' in page
+
+
+def test_summary_is_labeled_and_escaped(tmp_path: Path) -> None:
+    page, md = to_html(agent_report(tmp_path)), to_markdown(agent_report(tmp_path / "b"))
+    assert page.index('id="summary"') < page.index('id="findings"')
+    assert "<script>" not in page and "&lt;script&gt;" in page
+    assert "It played no part in the verdict." in page
+    assert "<code>vendor/m-1</code>" in page
+    assert 'href="#summary"' in page
+    assert "## Summary" in md and "It played no part in the verdict." in md
+
+
+def test_after_repair_section(tmp_path: Path) -> None:
+    r = agent_report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    sec = page[page.index('id="repair"') : page.index('id="commands"')]
+    assert "Reproducible after 1 change." in sec
+    assert "PASS WITH WARNINGS" in sec
+    assert "left unchanged" in sec
+    assert "Applied" in sec and "Did not apply" in sec and "patch does not apply" in sec
+    assert "+open(&quot;data/x&quot;)" in sec
+    assert ">A1<" in sec and "1 dependency is not pinned" in sec
+    assert "6 of 25" in sec and "7 of 40" in sec
+    assert "The data path was absolute." in sec and "Written by the model" in sec
+    assert "## After repair" in md and "Reproducible after 1 change." in md
+    assert "### A1. Medium: 1 dependency is not pinned" in md
+    assert "```diff\n" + DIFF in md
+
+
+def test_original_changed_is_flagged(tmp_path: Path) -> None:
+    r = agent_report(tmp_path)
+    bad = r.repair.model_copy(update={"intact": False})  # type: ignore[union-attr]
+    r = r.model_copy(update={"repair": bad})
+    assert "original working copy changed" in to_html(r)
+    assert "original working copy changed" in to_markdown(r)
+
+
+def test_repair_empty_states(tmp_path: Path) -> None:
+    idle = Agent(mode="agent", model="m")
+    r = agent_report(tmp_path / "a", agent=idle, repair=None)
+    assert (
+        "Not attempted: the audit found nothing a change to the repository could fix." in to_html(r)
+    )
+    stopped = Agent(mode="agent", model="m", stop="steps", reason="the step budget (25) ran out")
+    r = agent_report(tmp_path / "b", agent=stopped, repair=None)
+    assert (
+        "The agent stopped without changing the repository: the step budget (25) ran out."
+        in to_html(r)
+    )
+    none = RepairResult(
+        changes=[ChangeRow(evidence="e0004", status="not_applied", diff="x", reason="no")]
+    )
+    r = agent_report(tmp_path / "c", repair=none)
+    assert "No change took effect, so nothing was rerun." in to_html(r)
+
+
+def test_hint_under_its_finding(tmp_path: Path) -> None:
+    r = agent_report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    f1 = page[page.index(f'id="{r.hints[0].findings[0]}"') :]
+    f1 = f1[: f1.index("</article>")]
+    assert "Suggested cause" in f1 and "opens /data/x" in f1 and "not part of the verdict" in f1
+    assert "Suggested cause (vendor/m-1, not part of the verdict): opens /data/x" in md
+
+
+def test_model_found_command_is_marked(tmp_path: Path) -> None:
+    r = agent_report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    assert page.count("found by the model") == 1
+    assert "README.md:9 (found by the model)" in md
+
+
+def test_model_calls_are_folded(tmp_path: Path) -> None:
+    r = agent_report(tmp_path)
+    page, md = to_html(r), to_markdown(r)
+    ev = page[page.index('id="evidence"') :]
+    fold = ev.index('<details class="setup calls">')
+    assert "1 model call" in ev
+    assert ev.index('id="e0005"') > fold
+    assert ev.index('id="e0003"') < fold
+    assert "1 model call is left out here" in md
+
+
+def test_agent_run_details(tmp_path: Path) -> None:
+    md = to_markdown(agent_report(tmp_path))
+    assert "- Model: vendor/m-1" in md
+    assert "- Prompts: extract@2, step@2, summary@2" in md
