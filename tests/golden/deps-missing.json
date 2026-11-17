@@ -391,6 +391,9 @@
     "failures": [
       "tests/test_dump.py"
     ],
+    "messages": {
+      "tests/test_dump.py": "collection failure\nImportError while importing test module '/work/tests/test_dump.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.13/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_dump.py:1: in <module>\n    from deps_missing import dump\n/env/lib/python3.13/site-packages/deps_missing/__init__.py:1: in <module>\n    import tomli_w\nE   ModuleNotFoundError: No module named 'tomli_w'"
+    },
     "passed": 0,
     "skipped": 0,
     "total": 1

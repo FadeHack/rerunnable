@@ -5,6 +5,7 @@ from rerunnable.adapters.base import OUT, Detection, TestPlan, TestSummary
 
 RESULT = "junit.xml"
 MAX_BYTES = 50 * 1024**2
+MAX_MESSAGE = 1000
 MAX_RERUN = 200
 # xunit1 records each test's file, which turns results back into node ids.
 BASE = [
@@ -54,14 +55,20 @@ def parse(path: Path) -> TestSummary:
     suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
     total = failed = errors = skipped = 0
     failures = []
+    messages = {}
     for s in suites:
         total += int(s.get("tests", 0))
         failed += int(s.get("failures", 0))
         errors += int(s.get("errors", 0))
         skipped += int(s.get("skipped", 0))
         for case in s.iter("testcase"):
-            if case.find("failure") is not None or case.find("error") is not None:
+            bad = case.find("failure")
+            if bad is None:
+                bad = case.find("error")
+            if bad is not None:
                 failures.append(node_id(case))
+                text = (bad.get("message") or "") + "\n" + (bad.text or "")[:MAX_MESSAGE]
+                messages[node_id(case)] = text
     return TestSummary(
         total=total,
         passed=total - failed - errors - skipped,
@@ -69,4 +76,5 @@ def parse(path: Path) -> TestSummary:
         errors=errors,
         skipped=skipped,
         failures=failures,
+        messages=messages,
     )

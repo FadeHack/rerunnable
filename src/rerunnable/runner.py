@@ -4,6 +4,7 @@ from typing import Literal
 from rerunnable.adapters.base import Adapter, Detection, TestSummary
 from rerunnable.envbuild import diagnosed, limit_finding, tail
 from rerunnable.evidence import Evidence
+from rerunnable.execute import MISSING_DATA, absent
 from rerunnable.findings import Category, Inconclusive, Outcome, make
 from rerunnable.rows import TestRow, TestRuns
 from rerunnable.sandbox import Sandbox, killed, timed_out
@@ -20,6 +21,7 @@ class TestResult:
     outcome: Outcome
     summary: TestSummary | None = None
     eid: str | None = None
+    no_data: frozenset[str] = frozenset()
 
 
 def not_found(eid: str, why: str) -> Outcome:
@@ -96,21 +98,47 @@ def run_tests(
         return TestResult(not_found(e.id, "The test runner collected no tests."), s, e.id)
 
     out.checks.append("tests")
-    bad = s.failed + s.errors
-    if bad:
-        listed = listing(s.failures)
+    data = needs_data(sb, adapter, s)
+    if data:
+        files = sorted({p for ps in data.values() for p in ps})
+        n = len(data)
+        out.findings.append(
+            make(
+                Category.MISSING_DATA_OR_CREDENTIALS,
+                f"{n} test{'s' if n > 1 else ''} need input data the repo does not contain",
+                f"Files the tests could not open:\n\n{listing(files)}\n\n"
+                f"Tests:\n\n{listing(sorted(data))}",
+                [e.id],
+                stage=STAGE,
+                hint="Ship the data, a small sample, or a script that fetches it.",
+            )
+        )
+        out.inconclusive.append(Inconclusive(item="tests", reason=MISSING_DATA, evidence=[e.id]))
+    rest = [t for t in s.failures if t not in data]
+    bad = s.failed + s.errors - len(data)
+    if bad > 0:
         out.findings.append(
             make(
                 Category.TESTS_FAIL_AS_IS,
                 f"{bad} of {s.total} tests fail as published",
                 f"{s.failed} failed, {s.errors} errors, {s.passed} passed, "
-                f"{s.skipped} skipped.\n\n{listed}",
+                f"{s.skipped} skipped.\n\n{listing(rest)}",
                 [e.id],
                 stage=STAGE,
             )
         )
         out.findings += diagnosed(sb, e, adapter.diagnose, STAGE)
-    return TestResult(out, s, e.id)
+    return TestResult(out, s, e.id, frozenset(data))
+
+
+def needs_data(sb: Sandbox, adapter: Adapter, s: TestSummary) -> dict[str, list[str]]:
+    """Failing tests whose message names a repo file the repo does not hold."""
+    out = {}
+    for t in s.failures:
+        gone = absent(sb.repo, adapter.missing_files(s.messages.get(t, "")))
+        if gone:
+            out[t] = gone
+    return out
 
 
 def result_of(sb: Sandbox, adapter: Adapter, name: str, e: Evidence) -> TestSummary | None:
@@ -188,7 +216,7 @@ def repeat_tests(
     flaky = [x for x, fails in seen.items() if any(fails) and not all(fails)]
     if not flaky and not spent:
         return first.outcome, grid
-    always = [x for x, fails in seen.items() if all(fails)]
+    always = [x for x, fails in seen.items() if all(fails) and x not in first.no_data]
     out = Outcome(
         findings=[f for f in first.outcome.findings if f.category != Category.TESTS_FAIL_AS_IS],
         inconclusive=list(first.outcome.inconclusive),

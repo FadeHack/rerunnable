@@ -253,3 +253,46 @@ def test_grid_empty_when_all_pass(tmp_path: Path) -> None:
     first = run_tests(sb, A, DET, {}, disc(sb))
     _, grid = repeat_tests(sb, A, DET, {}, first, 2)
     assert grid is not None and grid.rows == [] and grid.kinds == ["suite", "suite"]
+
+
+NOFILE = "FileNotFoundError: [Errno 2] No such file or directory: &apos;{}&apos;"
+
+
+def junit_msgs(cases: list[str | None]) -> str:
+    body = ""
+    for i, msg in enumerate(cases):
+        inner = "" if msg is None else f'<error message="{msg}">trace</error>'
+        body += f'<testcase classname="t" name="c{i}">{inner}</testcase>'
+    bad = sum(m is not None for m in cases)
+    head = f'<testsuite tests="{len(cases)}" failures="0" errors="{bad}" skipped="0">'
+    return f"{head}{body}</testsuite>"
+
+
+def test_missing_data_is_not_a_test_failure(tmp_path: Path) -> None:
+    msg = NOFILE.format("data/water/irr.csv")
+    sb = Box(tmp_path, junit_msgs([msg, msg, None]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    assert cats(r) == [Category.MISSING_DATA_OR_CREDENTIALS]
+    (f,) = r.outcome.findings
+    assert "2 tests" in f.title and "data/water/irr.csv" in f.detail
+    assert [i.item for i in r.outcome.inconclusive] == ["tests"]
+    assert r.outcome.checks == ["tests"]
+
+
+def test_missing_data_and_real_failures(tmp_path: Path) -> None:
+    msg = NOFILE.format("data/irr.csv")
+    sb = Box(tmp_path, junit_msgs([msg, "AssertionError: 1 != 2", None]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    got = {f.category: f for f in r.outcome.findings}
+    assert set(got) == {Category.MISSING_DATA_OR_CREDENTIALS, Category.TESTS_FAIL_AS_IS}
+    assert "1 of 3" in got[Category.TESTS_FAIL_AS_IS].title
+    assert "t::c1" in got[Category.TESTS_FAIL_AS_IS].detail
+    assert "t::c0" not in got[Category.TESTS_FAIL_AS_IS].detail
+
+
+def test_file_in_repo_is_a_real_failure(tmp_path: Path) -> None:
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "irr.csv").write_text("x\n")
+    sb = Box(tmp_path, junit_msgs([NOFILE.format("data/irr.csv"), None]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    assert cats(r) == [Category.TESTS_FAIL_AS_IS]

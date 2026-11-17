@@ -346,6 +346,7 @@
     "errors": 0,
     "failed": 0,
     "failures": [],
+    "messages": {},
     "passed": 2,
     "skipped": 0,
     "total": 2

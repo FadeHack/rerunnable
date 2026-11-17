@@ -370,6 +370,9 @@
     "failures": [
       "tests/test_mean.py::test_mean_wrong"
     ],
+    "messages": {
+      "tests/test_mean.py::test_mean_wrong": "assert 1.5 == 2.0\n +  where 1.5 = mean([1.0, 2.0])\ndef test_mean_wrong():\n>       assert mean([1.0, 2.0]) == 2.0\nE       assert 1.5 == 2.0\nE        +  where 1.5 = mean([1.0, 2.0])\n\ntests/test_mean.py:9: AssertionError"
+    },
     "passed": 1,
     "skipped": 0,
     "total": 2

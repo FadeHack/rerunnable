@@ -395,6 +395,9 @@
     "failures": [
       "tests/test_parse.py"
     ],
+    "messages": {
+      "tests/test_parse.py": "collection failure\nImportError while importing test module '/work/tests/test_parse.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.13/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_parse.py:1: in <module>\n    from deps_unpinned import parse\n/env/lib/python3.13/site-packages/deps_unpinned/__init__.py:1: in <module>\n    from packaging.version import LegacyVersion\nE   ImportError: cannot import name 'LegacyVersion' from 'packaging.version' (/env/lib/python3.13/site-packages/packaging/version.py)"
+    },
     "passed": 0,
     "skipped": 0,
     "total": 1

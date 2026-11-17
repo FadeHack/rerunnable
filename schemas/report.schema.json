@@ -1235,6 +1235,14 @@
           "title": "Failures",
           "type": "array"
         },
+        "messages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Messages",
+          "type": "object"
+        },
         "passed": {
           "title": "Passed",
           "type": "integer"

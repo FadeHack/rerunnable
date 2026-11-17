@@ -77,6 +77,7 @@ class TestSummary(Model):
     errors: int
     skipped: int
     failures: list[str] = []
+    messages: dict[str, str] = {}
 
 
 class FindingDraft(Model):
