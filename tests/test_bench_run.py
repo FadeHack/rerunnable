@@ -78,7 +78,9 @@ def test_argv_no_llm(tmp_path: Path) -> None:
     assert a[4] == "https://github.com/o/joss-1"
     assert a[a.index("--ref") + 1] == SHA
     assert a[a.index("--out") + 1] == str(tmp_path / "d")
-    assert "--no-llm" in a and "--rpm" not in a
+    assert "--no-llm" in a and "--rpm" not in a and "--platform" not in a
+    b = argv(repo(), tmp_path / "d", Plan(mode="no-llm", platform="linux/amd64"))
+    assert b[b.index("--platform") + 1] == "linux/amd64"
     assert float(a[a.index("--budget") + 1]) < 1800
 
 
@@ -113,6 +115,7 @@ def test_records_and_resumes(tmp_path: Path) -> None:
         {"rs": [repo("a", SHA2)]},
         {"version": "1.1"},
         {"plan": Plan(mode="agent")},
+        {"plan": Plan(mode="no-llm", platform="linux/amd64")},
         {"redo": {"a"}},
     ],
 )

@@ -109,6 +109,7 @@ class Limits:
     memory: str = "4g"
     pids: int = 512
     timeout: float = 900
+    platform: str | None = None
 
 
 class Sandbox:
@@ -157,12 +158,16 @@ class Sandbox:
 
     def tag(self, img: Image) -> str:
         h = hashlib.sha256(img.dockerfile.encode()).hexdigest()[:12]
+        if self.limits.platform:
+            return f"{img.name}-{self.limits.platform.replace('/', '-')}-{h}"
         return f"{img.name}-{h}"
 
     def ensure_image(self, img: Image, stage: str = "env") -> tuple[str | None, list[str]]:
         """Build the image (a no-op when cached). Returns (image id, evidence ids)."""
         tag = self.tag(img)
         build = ["build", "--label", "rerunnable.image=1", "-t", tag, "-"]
+        if self.limits.platform:
+            build[1:1] = ["--platform", self.limits.platform]
         e, _ = self.docker(stage, build, stdin=img.dockerfile.encode(), timeout=1800)
         ids = [e.id]
         if e.exit_code != 0:
@@ -211,6 +216,7 @@ class Sandbox:
             f"{lim.cpus:g}",
             "--pids-limit",
             str(lim.pids),
+            *(["--platform", lim.platform] if lim.platform else []),
             "--network",
             (self.net or "bridge") if phase == "install" else "none",
             "-v",

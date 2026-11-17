@@ -124,6 +124,9 @@ def run_cmd(
     timeout: float = typer.Option(900, help="Per-command timeout in seconds."),
     memory: str = typer.Option("4g", help="Container memory limit."),
     cpus: float = typer.Option(2.0, help="Container CPU limit."),
+    platform: str | None = typer.Option(
+        None, help="Container platform, for example linux/amd64. Default: the host's."
+    ),
     max_size: int = typer.Option(MAX_BYTES // 1024**2, help="Max repo size in MB."),
     runs: int = typer.Option(2, min=1, help="Runs per command; 1 turns off rerun checks."),
     budget: float = typer.Option(1800, min=60, help="Time budget for the whole audit, seconds."),
@@ -137,7 +140,7 @@ def run_cmd(
 ) -> None:
     """Audit one repository."""
     con = Console(stderr=True, highlight=False, soft_wrap=True)
-    lim = Limits(cpus=cpus, memory=memory, timeout=timeout)
+    lim = Limits(cpus=cpus, memory=memory, timeout=timeout, platform=platform)
     plan = Budget(steps=max_steps, calls=max_calls, seconds=agent_time)
     mode = None
     if not no_llm:
@@ -253,6 +256,7 @@ def bench_run_cmd(
     no_llm: bool = typer.Option(False, "--no-llm", help="Baseline pass: no model calls."),
     concurrency: int = typer.Option(1, min=1, max=2, help="Repos audited at once."),
     cap: float = typer.Option(1800, min=120, help="Hard limit per repo, seconds."),
+    platform: str | None = typer.Option(None, help="Container platform, e.g. linux/amd64."),
     redo: list[str] = typer.Option([], help="Rerun this id even if finished. Repeatable."),
     llm_cache: Path | None = typer.Option(None, help="Model reply cache directory."),
     rpm: float | None = typer.Option(None, min=0.1, help="Model requests per minute, in total."),
@@ -279,7 +283,14 @@ def bench_run_cmd(
             raise typer.Exit(Exit.USAGE)
         mode = "agent"
         rpm = rpm or cfg.rpm
-    plan = brun.Plan(mode=mode, cap=cap, concurrency=concurrency, rpm=rpm, llm_cache=llm_cache)
+    plan = brun.Plan(
+        mode=mode,
+        cap=cap,
+        concurrency=concurrency,
+        rpm=rpm,
+        llm_cache=llm_cache,
+        platform=platform,
+    )
     total = sum(r.included for r in rs)
     seen = [0]
 

@@ -225,3 +225,26 @@ def test_shown_is_the_command_inside_the_container(tmp_path: Path) -> None:
     assert str(tmp_path) not in shown(["docker", *noisy])
     assert shown(["git", "apply", "-"]) == "git apply -"
     assert shown(None) == ""
+
+
+def test_platform(tmp_path: Path) -> None:
+    native = box(tmp_path)
+    amd = box(tmp_path, platform="linux/amd64")
+    assert "--platform" not in native.argv("exec", "n", tmp_path, {}, ["true"])
+    a = amd.argv("exec", "n", tmp_path, {}, ["true"])
+    assert a[a.index("--platform") + 1] == "linux/amd64"
+    assert native.tag(IMG) != amd.tag(IMG)
+    assert "linux-amd64" in amd.tag(IMG)
+
+
+@pytest.mark.docker
+def test_platform_build(tmp_path: Path) -> None:
+    sb = box(tmp_path, platform="linux/amd64", timeout=120)
+    img, _ = sb.ensure_image(IMG)
+    assert img
+    sb.create_volume()
+    try:
+        e = sb.run("exec", ["uname", "-m"], {}, "test")
+        assert out(sb, e.id).strip() == "x86_64"
+    finally:
+        sb.cleanup()

@@ -38,6 +38,7 @@ class Plan:
     concurrency: int = 1
     rpm: float | None = None
     llm_cache: Path | None = None
+    platform: str | None = None
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class Outcome:
     seconds: float = 0
     tool_version: str = ""
     mode: str = ""
+    platform: str | None = None
     run: str = ""
     verdict: str = ""
     reason: str = ""
@@ -59,6 +61,8 @@ def argv(r: Repo, dest: Path, plan: Plan) -> list[str]:
     budget = max(plan.cap - MARGIN, 60)
     a = [sys.executable, "-m", "rerunnable", "run", r.url, "--ref", r.commit]
     a += ["--out", str(dest), "--budget", str(budget)]
+    if plan.platform:
+        a += ["--platform", plan.platform]
     if plan.mode == "no-llm":
         return a + ["--no-llm"]
     if plan.rpm is not None:
@@ -146,8 +150,8 @@ def load_state(path: Path) -> dict[str, dict[str, Any]]:
 def finished(row: dict[str, Any] | None, o: Outcome, bench: Path) -> bool:
     if not row or row.get("status") != "done":
         return False
-    key = (row.get("commit"), row.get("tool_version"), row.get("mode"))
-    if key != (o.commit, o.tool_version, o.mode):
+    key = (row.get("commit"), row.get("tool_version"), row.get("mode"), row.get("platform"))
+    if key != (o.commit, o.tool_version, o.mode, o.platform):
         return False
     return (bench / str(row.get("run", "")) / FILE).is_file()
 
@@ -193,7 +197,9 @@ def run_all(
     lock = threading.Lock()
 
     def one(r: Repo) -> Outcome:
-        o = Outcome(r.id, r.commit, "pending", tool_version=version, mode=plan.mode)
+        o = Outcome(
+            r.id, r.commit, "pending", tool_version=version, mode=plan.mode, platform=plan.platform
+        )
         row = state.get(r.id)
         if r.id not in redo and row and finished(row, o, bench):
             o = replace(o, status="skipped", run=row["run"], verdict=row.get("verdict", ""))
