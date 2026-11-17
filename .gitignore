@@ -26,3 +26,4 @@ runs/
 
 # Benchmark caches and run directories; only the result files are kept.
 benchmark/llm-compare/results/*/
+benchmark/select/cache/

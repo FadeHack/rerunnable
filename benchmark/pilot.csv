@@ -1,0 +1,9 @@
+id,url,commit,source,domain,license,status,reason
+joss-05923,https://github.com/KenethGarcia/ClassiPyGRB,98dc98d1466200cd40d9e24f269e7528eeeea5b7,joss,astronomy,GPL-2.0,included,
+joss-08499,https://github.com/mlgid-project/mlgidGUI,e7bff9c593e994529ebb670778cd90fbe14b8fe5,joss,biology-medicine,MIT,included,
+joss-05881,https://github.com/dynamicslab/pykoopman,35ebac7873bea963d02f5d33ea29a9f6fdddb6b7,joss,cs-math,MIT,included,
+joss-09261,https://github.com/rvandewater/ReciPies,2ad6454dc00627fc32d2a2d0c8c9f5946a06881b,joss,data-science-ai,MIT,included,
+joss-06298,https://github.com/SongshGeoLab/ABSESpy,efe99aa323b93d313f5cdd71f1526b3678a34df3,joss,earth-ecology,Apache-2.0,included,
+joss-09038,https://github.com/DRDC-RDDC/pyMassEvac,a72e074be1ac482ec7beeebbec25ffb94258f5e8,joss,misc,BSD-3-Clause,included,
+joss-07134,https://github.com/jabirali/bodge,911ad02f66af55b24a8c4abb5fa79d4a888ed8ae,joss,physics-engineering,MIT,included,
+joss-08205,https://github.com/jhculb/Open-Research-Converter,b69b5eee77b4651f9e3d00d975cf72d93d1982d2,joss,social-behavioral,GPL-3.0,included,

@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-17",
+  "seed": 20261117,
+  "n": 60,
+  "pilot_per_stratum": 1,
+  "joss_papers": 3802,
+  "list_python": 2430,
+  "filtered": {
+    "no track label": 1023,
+    "Python not the main language": 310,
+    "no OSI license": 101,
+    "not on GitHub": 73,
+    "release tag not found": 58,
+    "repo not reachable": 3
+  },
+  "eligible": 862,
+  "eligible_by_track": {
+    "AASS": 87,
+    "BCM": 214,
+    "CSISM": 133,
+    "DSAIS": 199,
+    "ESE": 89,
+    "MISC": 5,
+    "PE": 100,
+    "SBCS": 35
+  },
+  "picked_by_track": {
+    "AASS": 8,
+    "BCM": 8,
+    "CSISM": 8,
+    "DSAIS": 8,
+    "ESE": 8,
+    "MISC": 4,
+    "PE": 8,
+    "SBCS": 8
+  },
+  "pilot": [
+    "joss-05923",
+    "joss-08499",
+    "joss-05881",
+    "joss-09261",
+    "joss-06298",
+    "joss-09038",
+    "joss-07134",
+    "joss-08205"
+  ]
+}
