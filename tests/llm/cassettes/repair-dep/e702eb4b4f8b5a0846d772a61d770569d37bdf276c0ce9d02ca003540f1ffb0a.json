@@ -68,14 +68,14 @@
     }
   ],
   "reply": {
-    "text": "{\"category\": \"undeclared_dependency\", \"cause\": \"The script imports tabulate, which is not installed in the environment or declared by the project.\"}",
+    "text": "{\"category\": \"undeclared_dependency\", \"cause\": \"analyze.py imports tabulate, which is not installed in the environment and not declared as a dependency.\"}",
     "finish": "stop",
     "model": "deepseek-v4-1-flash-1017",
     "reasoning": null,
     "usage": {
       "prompt_tokens": 582,
-      "completion_tokens": 36,
-      "total_tokens": 618
+      "completion_tokens": 38,
+      "total_tokens": 620
     },
     "reasoning_tokens": 1,
     "attempts": 1,

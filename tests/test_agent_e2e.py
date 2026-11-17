@@ -85,7 +85,7 @@ def test_prose_command_is_found_and_run(tmp_path: Path) -> None:
 
 
 @pytest.mark.docker
-@pytest.mark.parametrize("name", ["repair-dep", "repair-path"])
+@pytest.mark.parametrize("name", ["repair-abs", "repair-dep", "repair-path"])
 def test_fixed_after_one_change(name: str, tmp_path: Path) -> None:
     r, root = replay(name, tmp_path)
     assert r.verdict == r.baseline.verdict == Verdict.FAIL
@@ -96,3 +96,14 @@ def test_fixed_after_one_change(name: str, tmp_path: Path) -> None:
     assert [c.status for c in x.changes].count("applied") == 1
     assert r.agent.stop == "done"
     assert (root / "llm").is_dir()
+
+
+@pytest.mark.docker
+def test_missing_data_is_not_made_up(tmp_path: Path) -> None:
+    r, _ = replay("abs-path", tmp_path)
+    assert r.verdict == r.baseline.verdict == Verdict.FAIL
+    x = r.repair
+    assert x is not None and x.intact
+    assert [c for c in x.changes if c.status != "not_applied"] == []
+    assert x.verdict is None
+    assert r.agent.stop == "done"

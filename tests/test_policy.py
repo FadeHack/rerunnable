@@ -6,6 +6,7 @@ import pytest
 from rerunnable.agent.policy import (
     NOTICE,
     Denied,
+    added_paths,
     block,
     check_argv,
     check_patch,
@@ -194,7 +195,33 @@ def test_patch_paths() -> None:
 def test_patch_ok(tmp_path: Path) -> None:
     (tmp_path / "run.py").write_text("import tabulat\n")
     assert check_patch(DIFF, tmp_path) is None
-    assert check_patch(diff("/dev/null", "b/data/new.csv"), tmp_path) is None
+    assert check_patch(diff("/dev/null", "b/src/paths.py"), tmp_path) is None
+    assert check_patch(diff("/dev/null", "b/requirements.txt"), tmp_path) is None
+    assert check_patch(diff("a/data/in.csv", "b/data/in.csv"), tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "d",
+    [
+        diff("/dev/null", "b/data/new.csv"),
+        diff("/dev/null", "b/INPUT.CSV"),
+        diff("/dev/null", "b/x.parquet"),
+        diff("/dev/null", "b/raw/table.tsv.gz"),
+        "diff --git a/w.npy b/w.npy\nnew file mode 100644\n" + diff("/dev/null", "b/w.npy"),
+        DIFF + diff("/dev/null", "b/data/in.json"),
+    ],
+)
+def test_patch_adding_data_is_denied(tmp_path: Path, d: str) -> None:
+    why = check_patch(d, tmp_path)
+    assert why is not None and "data file" in why
+    assert "reported, not made up" in why
+
+
+def test_added_paths() -> None:
+    d = DIFF + diff("/dev/null", "b/new.csv")
+    d += "diff --git a/x.h5 b/x.h5\nnew file mode 100644\nindex 0000000..e69de29\n"
+    assert added_paths(d) == ["new.csv", "x.h5"]
+    assert added_paths(DIFF) == []
 
 
 @pytest.mark.parametrize(

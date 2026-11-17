@@ -20,17 +20,11 @@ from rerunnable.sandbox import Limits, Sandbox
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 README = "# Soil\n\nTo reproduce Figure 2, run python make_figures.py from the root.\n"
-DATA = """--- /dev/null
-+++ b/data/input.csv
-@@ -0,0 +1,3 @@
-+x
-+1
-+3
---- a/analyze.py
+FIX = """--- a/analyze.py
 +++ b/analyze.py
 @@ -4,3 +4,3 @@
 
--with open("/Users/alice/data/input.csv") as f:
+-with open("/home/maria/projects/repair-abs/data/input.csv") as f:
 +with open("data/input.csv") as f:
      xs = [float(row["x"]) for row in csv.DictReader(f)]
 """
@@ -141,8 +135,8 @@ def test_hints_name_the_model_that_wrote_them(tmp_path: Path) -> None:
 
 
 @pytest.mark.docker
-def test_abs_path_end_to_end(tmp_path: Path) -> None:
-    patch = {"step": {"action": "patch", "diff": DATA}}
+def test_repair_abs_end_to_end(tmp_path: Path) -> None:
+    patch = {"step": {"action": "patch", "diff": FIX}}
     done = {"step": {"action": "done", "reason": "fixed the path"}}
     cause = {"category": "hardcoded_absolute_path", "cause": "the input path is absolute"}
     text = "The project as published does not rerun. One change makes it rerun."
@@ -155,7 +149,7 @@ def test_abs_path_end_to_end(tmp_path: Path) -> None:
             "summary": [say({"text": text})],
         },
     )
-    report, root = audit(str(FIXTURES / "abs-path"), tmp_path / "runs", mode=m)
+    report, root = audit(str(FIXTURES / "repair-abs"), tmp_path / "runs", mode=m)
     assert report.verdict == Verdict.FAIL
     assert report.baseline.verdict == Verdict.FAIL and not report.baseline.excluded
     assert report.agent.mode == "agent" and report.agent.stop == "done"

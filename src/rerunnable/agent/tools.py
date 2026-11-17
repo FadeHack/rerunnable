@@ -21,6 +21,7 @@ MAX_READ = 1 << 20
 LIST = 200
 OUT = 3000
 APPLY_TIMEOUT = 60
+NUMBER = re.compile(r"\d+\|( |$)")
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$")
 
 
@@ -99,6 +100,32 @@ def recount(diff: str) -> str:
         out += lines[i + 1 : j]
         i = j
     return "\n".join(out) + "\n"
+
+
+def unnumber(diff: str) -> str | None:
+    """The diff without the "N| " prefixes copied from a read, or None when it has none.
+
+    Only when every context and removed line that has text carries the prefix."""
+    lines = diff.split("\n")
+    out = []
+    seen = False
+    hunk = False
+    for i, x in enumerate(lines):
+        if x.startswith("@@"):
+            hunk = True
+        elif x.startswith(("diff ", "--- ", "+++ ")) and (not hunk or ends(lines, i)):
+            hunk = False
+        elif hunk and x[:1] in (" ", "-", "+"):
+            body = x[1:]
+            m = NUMBER.match(body)
+            if m:
+                body = body[m.end() :]
+                seen = seen or x[0] != "+"
+            elif x[0] != "+" and body:
+                return None
+            x = x[0] + body
+        out.append(x)
+    return "\n".join(out) if seen else None
 
 
 class Tools:
@@ -207,18 +234,27 @@ class Tools:
             r = self.refuse(None, why, ("patch.diff", diff))
             change = Change(diff, r.eid, False, f"denied: {why}")
             return Result(r.eid, r.text, r.short, change, denied=True)
+        sent = diff
+        clean = unnumber(diff)
+        if clean is not None:
+            diff = clean
+            self.log("line numbers removed from the patch", "", "")
         eid = self.store.next_id()
         (self.store.artifact_dir(eid) / "patch.diff").write_text(diff)
+        if clean is not None:
+            (self.store.artifact_dir(eid) / "sent.diff").write_text(sent)
         args = [*GIT, "apply", f"-p{level(diff)}"]
         stdin = recount(diff).encode()
         e, _ = self.git([*args, "--check", "-"], stdin, eid)
         if e.exit_code == 0:
             e, _ = self.git([*args, "-"], stdin)
+        fixed = " (its line numbers were removed first)" if clean is not None else ""
         if e.exit_code == 0:
-            return Result(eid, "the patch applied", "applied", Change(diff, eid, True))
+            text = f"the patch applied{fixed}"
+            return Result(eid, text, "applied", Change(diff, eid, True))
         err = log_text(self.store, e).strip() or e.note or f"exit code {e.exit_code}"
         err = err[-1000:]
-        text = f"the patch did not apply:\n{block('git apply', err)}"
+        text = f"the patch did not apply{fixed}:\n{block('git apply', err)}"
         return Result(eid, text, "did not apply", Change(diff, eid, False, err))
 
     def git(self, args: list[str], stdin: bytes, eid: str | None = None) -> tuple[Evidence, bytes]:

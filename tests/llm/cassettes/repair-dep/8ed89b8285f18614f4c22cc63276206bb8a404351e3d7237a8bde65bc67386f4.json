@@ -87,13 +87,13 @@
     "text": "{\"steps\":[{\"kind\":\"install\",\"argv\":[\"pip\",\"install\",\".[test]\"],\"file\":\"README.md\",\"line\":6,\"confidence\":\"high\"},{\"kind\":\"run\",\"argv\":[\"python\",\"analyze.py\"],\"file\":\"README.md\",\"line\":7,\"confidence\":\"high\"}]}",
     "finish": "stop",
     "model": "deepseek-v4-1-flash-1017",
-    "reasoning": "We need answer JSON only. Need parse commands from README. Lines 6 pip install .[test] -> install, argv [\"pip\",\"install\",\". [test]?\" Exactly as written: `pip install .[test]` split -> [\"pip\",\"install\",\". [test]\"]? No, string \". [test]\" no space. It's `.[test]` so [\"pip\",\"install\",\". [test]\"]? Need careful: `.[test]` characters dot bracket test bracket. argv [\"pip\",\"install\",\". [test]\"] would include space, wrong. Should be [\"pip\",\"install\",\". [test]\"]? Let's write correct JSON: [\"pip\",\"install\",\". [test]\"]? No. `.[test]` is a single argument. JSON string \".[test]\". So argv [\"pip\",\"install\",\". [test]\"] no. It is [\"pip\", \"install\", \".[test]\"].\n\nLine 7 python analyze.py -> kind run? It computes mean prints table. Run produces results. confidence high code block. file README.md line 7. Need include both. Output JSON.",
+    "reasoning": null,
     "usage": {
       "prompt_tokens": 606,
-      "completion_tokens": 302,
-      "total_tokens": 908
+      "completion_tokens": 65,
+      "total_tokens": 671
     },
-    "reasoning_tokens": 238,
+    "reasoning_tokens": 1,
     "attempts": 1,
     "rejected": false
   }

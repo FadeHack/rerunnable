@@ -87,13 +87,13 @@
     "text": "{\"steps\":[{\"kind\":\"install\",\"argv\":[\"pip\",\"install\",\".[test]\"],\"file\":\"README.md\",\"line\":6,\"confidence\":\"high\"},{\"kind\":\"run\",\"argv\":[\"python\",\"run.py\"],\"file\":\"README.md\",\"line\":7,\"confidence\":\"high\"}]}",
     "finish": "stop",
     "model": "deepseek-v4-1-flash-1017",
-    "reasoning": "We need answer JSON only. Need parse commands. README lines 6 pip install .[test] install. line7 python run.py run. Both in code block high. Return steps order. Ensure argv exactly split: [\"pip\",\"install\",\".[test]\"] and [\"python\",\"run.py\"]. file README.md line numbers 6,7.",
+    "reasoning": null,
     "usage": {
       "prompt_tokens": 600,
-      "completion_tokens": 136,
-      "total_tokens": 736
+      "completion_tokens": 64,
+      "total_tokens": 664
     },
-    "reasoning_tokens": 73,
+    "reasoning_tokens": 1,
     "attempts": 1,
     "rejected": false
   }

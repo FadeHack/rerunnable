@@ -4,7 +4,7 @@ import pytest
 from fakes import FakeSandbox
 
 from rerunnable.adapters.python.entry import installs
-from rerunnable.agent.tools import LIST, Tools, inside, recount
+from rerunnable.agent.tools import LIST, Tools, inside, recount, unnumber
 from rerunnable.evidence import LLMTrace
 from rerunnable.llm.schemas import ListDir, Patch, Read, Run
 
@@ -182,12 +182,60 @@ def test_recount_stops_at_the_next_file() -> None:
 def test_patch_with_a_new_file_and_an_edit(tmp_path: Path) -> None:
     t = setup(tmp_path)
     diff = (
-        "--- /dev/null\n+++ b/data/in.csv\n@@ -0,0 +1 @@\n+x\n+1\n"
+        '--- /dev/null\n+++ b/paths.py\n@@ -0,0 +1 @@\n+DATA = "data/in.csv"\n'
         '--- a/run.py\n+++ b/run.py\n@@ -2 +2 @@\n-open("/data/in.csv")\n+open("data/in.csv")\n'
     )
     r = t.take(Patch(action="patch", diff=diff), 60)
     assert r.change is not None and r.change.applied, r.text
-    assert (t.root / "data" / "in.csv").read_text() == "x\n1\n"
+    assert (t.root / "paths.py").read_text() == 'DATA = "data/in.csv"\n'
     assert (t.root / "run.py").read_text() == 'import sys\nopen("data/in.csv")\n'
     kept = t.store.root / "artifacts" / r.change.eid / "patch.diff"
     assert kept.read_text() == diff
+
+
+def test_patch_adding_data_is_denied(tmp_path: Path) -> None:
+    t = setup(tmp_path)
+    diff = (
+        "--- /dev/null\n+++ b/data/in.csv\n@@ -0,0 +1 @@\n+x\n+1\n"
+        '--- a/run.py\n+++ b/run.py\n@@ -2 +2 @@\n-open("/data/in.csv")\n+open("data/in.csv")\n'
+    )
+    r = t.take(Patch(action="patch", diff=diff), 60)
+    assert r.denied
+    assert r.change is not None and not r.change.applied
+    assert "data/in.csv" in r.text and "data file" in r.text
+    assert not (t.root / "data" / "in.csv").exists()
+    assert (t.root / "run.py").read_text() == 'import sys\nopen("/data/in.csv")\n'
+
+
+NUMBERED = """--- a/run.py
++++ b/run.py
+@@ -1,2 +1,2 @@
+ 1| import sys
+-2| open("/data/in.csv")
++2| open("data/in.csv")
+"""
+
+
+def test_patch_with_line_numbers_is_cleaned(tmp_path: Path) -> None:
+    t = setup(tmp_path)
+    r = t.take(Patch(action="patch", diff=NUMBERED), 60)
+    assert r.change is not None and r.change.applied, r.text
+    assert (t.root / "run.py").read_text() == 'import sys\nopen("data/in.csv")\n'
+    assert r.change.diff == DIFF
+    assert "line numbers" in r.text
+    kept = t.store.root / "artifacts" / r.change.eid
+    assert (kept / "patch.diff").read_text() == DIFF
+    assert (kept / "sent.diff").read_text() == NUMBERED
+    notes = [e.note or "" for e in t.store.records]
+    assert any("line numbers" in n for n in notes)
+
+
+def test_unnumber() -> None:
+    assert unnumber(NUMBERED) == DIFF
+    assert unnumber(DIFF) is None
+    blank = NUMBERED.replace(" 1| import sys\n", " 1| import sys\n \n")
+    assert unnumber(blank) == DIFF.replace(" import sys\n", " import sys\n \n")
+    mixed = NUMBERED.replace(" 1| import sys", " import sys")
+    assert unnumber(mixed) is None
+    added = "--- /dev/null\n+++ b/n.py\n@@ -0,0 +1,2 @@\n+1| a\n+2| b\n"
+    assert unnumber(added) is None

@@ -26,6 +26,11 @@ GIT_NETWORK = {"clone", "fetch", "pull", "push", "submodule", "ls-remote"}
 EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 PLAIN = {"nohup", "setsid", "command", "exec", "time", "busybox"}
 DEPTH = 8
+DATA = {".csv", ".tsv", ".json", ".jsonl", ".ndjson", ".parquet", ".feather", ".arrow"}
+DATA |= {".npy", ".npz", ".h5", ".hdf5", ".hdf", ".nc", ".zarr", ".mat", ".pkl", ".pickle"}
+DATA |= {".xlsx", ".xls", ".ods", ".dta", ".sav", ".sas7bdat", ".rds", ".sqlite", ".db"}
+DATA |= {".dat", ".fits", ".tif", ".tiff"}
+PACKED = {".gz", ".bz2", ".xz", ".zst", ".zip"}
 
 
 @dataclass(frozen=True)
@@ -219,8 +224,37 @@ def strip(p: str) -> str:
     return p
 
 
+def added_paths(diff: str) -> list[str]:
+    """Paths of the files a diff creates."""
+    out = []
+    lines = diff.splitlines()
+    for i, line in enumerate(lines):
+        p = None
+        if line == "--- /dev/null" and i + 1 < len(lines) and lines[i + 1].startswith("+++ "):
+            p = strip(unquote(lines[i + 1][4:].split("\t")[0].strip()))
+        elif line.startswith("new file mode "):
+            j = i - 1
+            while j >= 0 and not lines[j].startswith("diff --git "):
+                j -= 1
+            parts = lines[j].split(" ") if j >= 0 else []
+            if len(parts) == 4:
+                p = strip(unquote(parts[3]))
+        if p and p != "/dev/null" and p not in out:
+            out.append(p)
+    return out
+
+
+def is_data(path: str) -> bool:
+    suffixes = [x.lower() for x in PurePosixPath(path).suffixes]
+    while suffixes and suffixes[-1] in PACKED:
+        suffixes.pop()
+    return bool(suffixes) and suffixes[-1] in DATA
+
+
 def check_patch(diff: str, root: Path) -> str | None:
-    """None when the patch stays inside root and away from .git, otherwise the reason."""
+    """None when the patch stays inside root, away from .git, and adds no data file,
+    otherwise the reason. Made-up inputs would make a command finish without
+    reproducing the author's result."""
     try:
         paths = patch_paths(diff)
     except ValueError as e:
@@ -242,6 +276,13 @@ def check_patch(diff: str, root: Path) -> str | None:
             return f"{p} touches .git"
         if not (top / p).resolve().is_relative_to(top):
             return f"{p} resolves outside the project"
+    try:
+        added = added_paths(diff)
+    except ValueError as e:
+        return str(e)
+    for p in added:
+        if is_data(p):
+            return f"the patch adds the data file {p}; missing data is reported, not made up"
     return None
 
 

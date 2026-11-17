@@ -64,6 +64,7 @@ CASES = {
         [Category.ENTRY_POINT_FAILS, Category.UNDECLARED_DEPENDENCY],
     ),
     "repair-path": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS]),
+    "repair-abs": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS, Category.HARDCODED_ABSOLUTE_PATH]),
 }
 
 # Which tests fail differs per run, so these goldens leave out test results and ids.

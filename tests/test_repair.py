@@ -179,32 +179,26 @@ def test_borrow_shares_image_and_env(tmp_path: Path) -> None:
     assert (b.probe, b.deadline, b.net) == (tmp_path, 5.0, None)
 
 
-DATA = """--- /dev/null
-+++ b/data/input.csv
-@@ -0,0 +1,3 @@
-+x
-+1
-+3
---- a/analyze.py
+ABS_FIX = """--- a/analyze.py
 +++ b/analyze.py
 @@ -4,3 +4,3 @@
 
--with open("/Users/alice/data/input.csv") as f:
+-with open("/home/maria/projects/repair-abs/data/input.csv") as f:
 +with open("data/input.csv") as f:
      xs = [float(row["x"]) for row in csv.DictReader(f)]
 """
 
 
 @pytest.mark.docker
-def test_abs_path_passes_after_repair(tmp_path: Path) -> None:
+def test_repair_abs_passes_after_repair(tmp_path: Path) -> None:
     wc = tmp_path / "wc"
-    shutil.copytree(FIXTURES / "abs-path", wc)
+    shutil.copytree(FIXTURES / "repair-abs", wc)
     copy = make_copy(wc, tmp_path / "copy")
     store = Store(tmp_path / "run", tool_version=__version__)
     before = tree(wc)
     sb = FakeSandbox(tmp_path / "fake", {})
     t = Tools(store, sb, copy, {}, installs, TRACE)
-    c = t.take(Patch(action="patch", diff=DATA), 60).change
+    c = t.take(Patch(action="patch", diff=ABS_FIX), 60).change
     assert c is not None and c.applied, c
 
     rid = "test-repair-" + os.urandom(3).hex()
