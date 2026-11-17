@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -133,6 +134,37 @@ def test_bad_toml_still_detected(tmp_path: Path) -> None:
 )
 def test_pick_version(spec: str | None, ver: str) -> None:
     assert pick_version(spec) == (ver, True)
+
+
+@pytest.mark.parametrize(
+    ("spec", "as_of", "ver"),
+    [
+        (None, date(2024, 2, 20), "3.12"),
+        (None, date(2023, 5, 1), "3.11"),
+        (None, date(2026, 1, 1), "3.13"),
+        (">=3.10", date(2024, 2, 20), "3.12"),
+        (">=3.9,<3.12", date(2025, 1, 1), "3.11"),
+        (">=3.12", date(2023, 5, 1), "3.12"),
+        (None, date(2019, 1, 1), "3.10"),
+    ],
+)
+def test_pick_version_by_commit_date(spec: str | None, as_of: date, ver: str) -> None:
+    assert pick_version(spec, as_of) == (ver, True)
+
+
+def test_detect_records_the_basis(tmp_path: Path) -> None:
+    root = write(tmp_path, {"x.py": "", "requirements.txt": "numpy\n"})
+    d = A.detect(root, date(2023, 5, 1))
+    assert d is not None and d.language_version == "3.11"
+    assert d.layout["python_as_of"] == "2023-05-01"
+    (f,) = [
+        f
+        for f in A.findings(d)
+        if f.category == Category.PYTHON_VERSION_UNSPECIFIED_OR_INCOMPATIBLE
+    ]
+    assert "newest released by the commit date (2023-05-01)" in f.detail
+    d = A.detect(root)
+    assert d is not None and d.layout["python_as_of"] is None
 
 
 def test_pick_version_none() -> None:

@@ -131,6 +131,7 @@ def stages(
         return {}
     meta.update(
         commit=it.commit,
+        commit_date=it.committed,
         tree_sha256=it.tree_sha256,
         dirty=it.dirty,
         size_bytes=it.size,
@@ -161,7 +162,8 @@ def check_tree(
     if deadline is None:
         deadline = time.monotonic() + opts.budget
     on("discovery", "scanning layout")
-    d = discover(path, store, opts.adapter)
+    when = meta.get("commit_date")
+    d = discover(path, store, opts.adapter, when.date() if when else None)
     disc: dict[str, Any] = {"generic": d.generic}
     if d.adapter is None or d.detection is None:
         out.findings.append(

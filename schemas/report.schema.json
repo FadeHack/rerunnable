@@ -943,6 +943,19 @@
           "default": null,
           "title": "Commit"
         },
+        "commit_date": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Commit Date"
+        },
         "config": {
           "additionalProperties": true,
           "default": {},
@@ -1413,7 +1426,7 @@
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.5",
+      "default": "0.6",
       "title": "Schema Version",
       "type": "string"
     },

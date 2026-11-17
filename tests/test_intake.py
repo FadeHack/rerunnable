@@ -67,6 +67,7 @@ def test_local_plain_dir(tmp_path: Path, repo: Path) -> None:
     it = intake(str(repo), None, s, tmp_path / "wc")
     assert (it.path / "a.py").read_text() == "x = 1\n"
     assert it.commit is None
+    assert it.committed is None
     assert it.license == "LICENSE"
     assert it.languages == {"Python": 1, "R": 1}
     assert len(it.tree_sha256) == 64
@@ -82,6 +83,10 @@ def test_tree_hash_stable(tmp_path: Path, repo: Path) -> None:
 def test_local_git_respects_ignore(tmp_path: Path, gitrepo: Path) -> None:
     it = intake(str(gitrepo), None, store(tmp_path), tmp_path / "wc")
     assert it.commit == git(gitrepo, "rev-parse", "HEAD")
+    assert it.committed is not None
+    assert it.committed.isoformat() == git(gitrepo, "log", "-1", "--format=%cI").replace(
+        "Z", "+00:00"
+    )
     assert not (it.path / "ignored.txt").exists()
     assert (it.path / ".git").is_dir()
     assert it.dirty is False

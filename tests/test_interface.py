@@ -5,7 +5,7 @@ from rerunnable.adapters.base import INTERFACE_VERSION, EntryPoint
 
 
 def test_version() -> None:
-    assert INTERFACE_VERSION == 5
+    assert INTERFACE_VERSION == 6
 
 
 def test_run_needs_argv() -> None:

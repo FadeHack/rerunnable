@@ -3,6 +3,7 @@ import configparser
 import os
 import re
 import tomllib
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -13,21 +14,34 @@ from rerunnable.adapters.base import Detection
 NAME = "python"
 VERSIONS = ["3.10", "3.11", "3.12", "3.13"]
 DEFAULT = "3.12"
+RELEASED = {
+    "3.10": date(2021, 10, 4),
+    "3.11": date(2022, 10, 24),
+    "3.12": date(2023, 10, 2),
+    "3.13": date(2024, 10, 7),
+}
 LOCKS = ["uv.lock", "poetry.lock", "Pipfile.lock", "pdm.lock", "pylock.toml"]
 TEST_CONFIGS = ["pytest.ini", "tox.ini", "noxfile.py", "conftest.py"]
 TEST_NAMES = {"test", "tests", "testing"}
 SKIP_DIRS = {"node_modules", "site-packages", "__pycache__", "build", "dist"}
 
 
-def pick_version(spec: str | None) -> tuple[str, bool]:
-    if not spec:
-        return DEFAULT, True
-    try:
-        s = SpecifierSet(spec)
-    except InvalidSpecifier:
+def pick_version(spec: str | None, as_of: date | None = None) -> tuple[str, bool]:
+    """The newest allowed version released by `as_of`, or the oldest allowed if none was.
+    Without a date: the newest allowed, or DEFAULT when nothing is stated."""
+    ok = list(VERSIONS)
+    if spec:
+        try:
+            s = SpecifierSet(spec)
+        except InvalidSpecifier:
+            return DEFAULT, False
+        ok = [v for v in VERSIONS if s.contains(f"{v}.0") or s.contains(f"{v}.99")]
+    if not ok:
         return DEFAULT, False
-    ok = [v for v in VERSIONS if s.contains(f"{v}.0") or s.contains(f"{v}.99")]
-    return (ok[-1], True) if ok else (DEFAULT, False)
+    if as_of is None:
+        return (ok[-1] if spec else DEFAULT), True
+    out = [v for v in ok if RELEASED[v] <= as_of]
+    return (out[-1] if out else ok[0]), True
 
 
 POETRY = re.compile(r"(\^|~=|~|>=|<=|!=|==|>|<|=)?\s*(\d[\d.*]*)")
@@ -109,7 +123,7 @@ def requirement_files(root: Path, all_files: list[Path]) -> list[str]:
     return sorted(out)
 
 
-def detect(root: Path) -> Detection | None:
+def detect(root: Path, as_of: date | None = None) -> Detection | None:
     def present(name: str) -> bool:
         return (root / name).is_file()
 
@@ -133,7 +147,7 @@ def detect(root: Path) -> Detection | None:
         spec = setup_cfg_requires(root / "setup.cfg")
     if not spec and present("setup.py"):
         spec = setup_py_requires(root / "setup.py")
-    ver, ok = pick_version(spec)
+    ver, ok = pick_version(spec, as_of)
 
     extras = sorted(project.get("optional-dependencies", {}))
     groups = sorted(pp.get("dependency-groups", {}))
@@ -164,6 +178,7 @@ def detect(root: Path) -> Detection | None:
         missing=missing,
         layout={
             "requires_python": spec,
+            "python_as_of": as_of.isoformat() if as_of else None,
             "version_ok": ok,
             "installable": installable,
             "extras": extras,

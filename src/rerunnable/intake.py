@@ -3,6 +3,7 @@ import os
 import shutil
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from rerunnable import commands
@@ -53,6 +54,7 @@ class Intake:
     license: str | None
     languages: dict[str, int]
     evidence: list[str] = field(default_factory=list)
+    committed: datetime | None = None
 
 
 def is_url(t: str) -> bool:
@@ -175,11 +177,16 @@ def intake(
                 raise IntakeError("ref is only supported for git URLs", [note(store, "ref given")])
             ids, dirty = copy_local(src, store, dest, max_bytes)
         commit = None
+        committed = None
         if (dest / ".git").exists():
             e, head = git(store, ["rev-parse", "HEAD"], dest)
             ids.append(e.id)
             if e.exit_code == 0:
                 commit = head
+            e, when = git(store, ["log", "-1", "--format=%cI"], dest)
+            ids.append(e.id)
+            if e.exit_code == 0 and when:
+                committed = datetime.fromisoformat(when)
         paths = files(dest)
         size = sum(p.stat().st_size for p in paths)
         if size > max_bytes:
@@ -194,6 +201,7 @@ def intake(
         target=target,
         ref=ref,
         commit=commit,
+        committed=committed,
         dirty=dirty,
         tree_sha256=tree,
         size=size,

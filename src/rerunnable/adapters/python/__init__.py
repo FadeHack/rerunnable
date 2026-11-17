@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 from rerunnable.adapters.base import (
@@ -24,6 +25,11 @@ PROBES = Path(__file__).parent / "probe"
 NOISE = ["**/__pycache__/**", "**/*.pyc", "**/.pytest_cache/**"]
 
 
+def basis(det: Detection) -> str:
+    when = det.layout.get("python_as_of")
+    return f", the newest released by the commit date ({when})." if when else "."
+
+
 class PythonAdapter:
     info = AdapterInfo(
         name=detect.NAME,
@@ -32,8 +38,8 @@ class PythonAdapter:
         language_versions=detect.VERSIONS,
     )
 
-    def detect(self, repo: Path) -> Detection | None:
-        return detect.detect(repo)
+    def detect(self, repo: Path, as_of: date | None = None) -> Detection | None:
+        return detect.detect(repo, as_of)
 
     def findings(self, det: Detection) -> list[FindingDraft]:
         out = []
@@ -43,7 +49,8 @@ class PythonAdapter:
                 FindingDraft(
                     category=Category.PYTHON_VERSION_UNSPECIFIED_OR_INCOMPATIBLE,
                     title="No Python version constraint",
-                    detail=f"No requires-python found. Audited with Python {det.language_version}.",
+                    detail=f"No requires-python found. Audited with Python {det.language_version}"
+                    + basis(det),
                     hint="Declare requires-python in pyproject.toml.",
                 )
             )

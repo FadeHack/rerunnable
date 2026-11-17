@@ -4,6 +4,7 @@ Adapters see the repo and return plain data: files found, images, argv lists,
 and test summaries. The core runs everything and owns all verdict logic.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -11,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from rerunnable.findings import Category, Severity
 
-INTERFACE_VERSION = 5
+INTERFACE_VERSION = 6
 
 # Paths inside every sandbox container.
 SRC = "/src"
@@ -190,7 +191,9 @@ class Signals(Model):
 class Adapter(Protocol):
     info: AdapterInfo
 
-    def detect(self, repo: Path) -> Detection | None: ...
+    def detect(self, repo: Path, as_of: date | None = None) -> Detection | None:
+        """`as_of` is the commit date when known, for choosing a language version."""
+        ...
 
     def findings(self, det: Detection) -> list[FindingDraft]: ...
 

@@ -588,6 +588,7 @@ def details(r: Report) -> list[tuple[str, str]]:
         ("Target", hide(m.target, r)),
         ("Ref", m.ref or ("default branch" if m.commit else "none")),
         ("Commit", m.commit or "none (not a git repository)"),
+        ("Commit date", m.commit_date.isoformat() if m.commit_date else "unknown"),
         ("Tree SHA-256", m.tree_sha256 or "none"),
         ("Uncommitted changes", "unknown" if m.dirty is None else ("yes" if m.dirty else "no")),
         ("Size", "unknown" if m.size_bytes is None else f"{m.size_bytes} bytes"),

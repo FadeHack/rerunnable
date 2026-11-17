@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 from rerunnable.adapters.base import Adapter, Detection
@@ -17,7 +18,9 @@ def adapters() -> dict[str, Adapter]:
     return REGISTRY
 
 
-def select(repo: Path, name: str | None = None) -> tuple[Adapter, Detection] | None:
+def select(
+    repo: Path, name: str | None = None, as_of: date | None = None
+) -> tuple[Adapter, Detection] | None:
     reg = adapters()
     if name is not None:
         if name not in reg:
@@ -26,7 +29,7 @@ def select(repo: Path, name: str | None = None) -> tuple[Adapter, Detection] | N
     else:
         cands = [reg[k] for k in sorted(reg)]
     for a in cands:
-        det = a.detect(repo)
+        det = a.detect(repo, as_of)
         if det is not None:
             return a, det
     return None

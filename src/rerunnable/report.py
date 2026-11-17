@@ -11,7 +11,7 @@ from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Category, Finding, Inconclusive, Severity, Verdict, verdict
 from rerunnable.rows import DetRow, ExecRow, TestRuns
 
-SCHEMA_VERSION = "0.5"
+SCHEMA_VERSION = "0.6"
 FILE = "report.json"
 CHECKS = ["dependencies", "determinism", "entry_points", "install", "tests"]
 # Pipeline order, and the stage whose findings decide each check.
@@ -49,6 +49,7 @@ class RunMeta(BaseModel):
     target: str
     ref: str | None = None
     commit: str | None = None
+    commit_date: datetime | None = None
     tree_sha256: str | None = None
     dirty: bool | None = None
     size_bytes: int | None = None

@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from rerunnable import adapters, commands
@@ -34,10 +35,12 @@ def generic_scan(root: Path) -> dict[str, list[str]]:
     }
 
 
-def discover(repo: Path, store: Store, adapter: str | None = None) -> Discovery:
+def discover(
+    repo: Path, store: Store, adapter: str | None = None, as_of: date | None = None
+) -> Discovery:
     t0 = commands.now()
     gen = generic_scan(repo)
-    hit = adapters.select(repo, adapter)
+    hit = adapters.select(repo, adapter, as_of)
     a, det = hit if hit else (None, None)
     drafts = a.findings(det) if a and det else []
 
