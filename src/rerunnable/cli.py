@@ -1,3 +1,4 @@
+import json
 import os
 from dataclasses import replace
 from pathlib import Path
@@ -8,6 +9,7 @@ from rich.console import Console
 from rerunnable import __version__, commands, doctor, versus
 from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
+from rerunnable.bench import gate
 from rerunnable.config import ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
@@ -20,6 +22,8 @@ from rerunnable.report import FILE, Report, load_report
 from rerunnable.sandbox import Limits
 
 app = typer.Typer(help="Check whether a project can be rerun with the same results.")
+bench = typer.Typer(help="Benchmark runs over many projects.")
+app.add_typer(bench, name="bench")
 
 MARKS = {"ok": "ok", "warn": "warn", "fail": "FAIL"}
 EXITS = {
@@ -195,3 +199,28 @@ def compare_cmd(
     lines = versus.one(a) if second is None else versus.two(a, load_report(second))
     for line in lines:
         typer.echo(line)
+
+
+@bench.command("gate")
+def gate_cmd(
+    reports: Path = typer.Option(Path("tests/golden"), help="Golden files or run directories."),
+    expected: Path = typer.Option(Path("fixtures/expected.toml"), help="Fixture expectations."),
+    as_json: bool = typer.Option(False, "--json", help="Print JSON."),
+) -> None:
+    """Fixture recall and control false positives, checked before a benchmark."""
+    if not expected.is_file():
+        typer.echo(f"error: no {expected}", err=True)
+        raise typer.Exit(Exit.USAGE)
+    try:
+        exp = gate.load_expected(expected)
+    except ValueError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    g = gate.score(exp, gate.find_reports(reports, list(exp)))
+    if as_json:
+        typer.echo(json.dumps(g.to_dict(), indent=2))
+    else:
+        for line in gate.lines(g):
+            typer.echo(line)
+    if not g.passed:
+        raise typer.Exit(Exit.FAIL)

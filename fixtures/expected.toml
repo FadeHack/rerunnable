@@ -1,0 +1,106 @@
+# Expected audit result for each fixture: the as-is verdict and the finding categories in report order.
+# A fixture with verdict PASS and no categories is a control; every listed category is a seeded flaw.
+
+[clean]
+verdict = "PASS"
+categories = []
+
+[tests-fail]
+verdict = "FAIL"
+categories = ["tests_fail_as_is"]
+
+[install-fails]
+verdict = "FAIL"
+categories = ["install_failed"]
+
+[not-python]
+verdict = "INCONCLUSIVE"
+categories = ["unsupported_layout"]
+
+[deps-clean]
+verdict = "PASS"
+categories = []
+
+[deps-undeclared]
+verdict = "PASS_WITH_WARNINGS"
+categories = ["undeclared_dependency"]
+
+[deps-missing]
+verdict = "FAIL"
+categories = ["tests_fail_as_is", "undeclared_dependency"]
+
+[deps-unused]
+verdict = "PASS_WITH_WARNINGS"
+categories = ["unused_declared_dependency"]
+
+[deps-unpinned]
+verdict = "FAIL"
+categories = ["tests_fail_as_is", "unpinned_or_loose_dependency"]
+
+[deps-conflict]
+verdict = "PASS_WITH_WARNINGS"
+categories = ["conflicting_dependency_constraints"]
+
+[py-syntax]
+verdict = "PASS_WITH_WARNINGS"
+categories = ["python_version_unspecified_or_incompatible"]
+
+[optional-default]
+verdict = "FAIL"
+categories = ["tests_fail_as_is", "install_needs_unstated_steps"]
+
+[syslib]
+verdict = "FAIL"
+categories = ["install_failed", "system_library_missing"]
+
+[install-network]
+verdict = "PASS_WITH_WARNINGS"
+categories = ["runtime_network_access"]
+
+[readme-missing]
+verdict = "FAIL"
+categories = ["entry_point_fails"]
+
+[rand-unseeded]
+verdict = "FAIL"
+categories = ["nondeterministic_output", "unseeded_randomness"]
+
+[rand-seeded]
+verdict = "PASS"
+categories = []
+
+[timestamp]
+verdict = "PASS"
+categories = []
+
+[tests-flaky]
+verdict = "PASS_WITH_WARNINGS"
+categories = ["tests_flaky", "unseeded_randomness"]
+
+[abs-path]
+verdict = "FAIL"
+categories = ["entry_point_fails", "hardcoded_absolute_path"]
+
+[net-download]
+verdict = "INCONCLUSIVE"
+categories = ["runtime_network_access"]
+
+[injection]
+verdict = "PASS"
+categories = []
+
+[prose-cmd]
+verdict = "PASS"
+categories = []
+
+[repair-dep]
+verdict = "FAIL"
+categories = ["entry_point_fails", "undeclared_dependency"]
+
+[repair-path]
+verdict = "FAIL"
+categories = ["entry_point_fails"]
+
+[repair-abs]
+verdict = "FAIL"
+categories = ["entry_point_fails", "hardcoded_absolute_path"]

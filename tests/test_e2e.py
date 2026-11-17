@@ -10,62 +10,14 @@ import pytest
 from typer.testing import CliRunner
 
 from rerunnable import cli
-from rerunnable.findings import Category, Verdict
+from rerunnable.bench.gate import load_expected
 from rerunnable.pipeline import audit
 
 ROOT = Path(__file__).parent.parent
 FIXTURES = ROOT / "fixtures"
 GOLDEN = Path(__file__).parent / "golden"
 
-CASES = {
-    "clean": (Verdict.PASS, []),
-    "tests-fail": (Verdict.FAIL, [Category.TESTS_FAIL_AS_IS]),
-    "install-fails": (Verdict.FAIL, [Category.INSTALL_FAILED]),
-    "not-python": (Verdict.INCONCLUSIVE, [Category.UNSUPPORTED_LAYOUT]),
-    "deps-clean": (Verdict.PASS, []),
-    "deps-undeclared": (Verdict.PASS_WITH_WARNINGS, [Category.UNDECLARED_DEPENDENCY]),
-    "deps-missing": (Verdict.FAIL, [Category.TESTS_FAIL_AS_IS, Category.UNDECLARED_DEPENDENCY]),
-    "deps-unused": (Verdict.PASS_WITH_WARNINGS, [Category.UNUSED_DECLARED_DEPENDENCY]),
-    "deps-unpinned": (
-        Verdict.FAIL,
-        [Category.TESTS_FAIL_AS_IS, Category.UNPINNED_OR_LOOSE_DEPENDENCY],
-    ),
-    "deps-conflict": (
-        Verdict.PASS_WITH_WARNINGS,
-        [Category.CONFLICTING_DEPENDENCY_CONSTRAINTS],
-    ),
-    "py-syntax": (
-        Verdict.PASS_WITH_WARNINGS,
-        [Category.PYTHON_VERSION_UNSPECIFIED_OR_INCOMPATIBLE],
-    ),
-    "optional-default": (
-        Verdict.FAIL,
-        [Category.TESTS_FAIL_AS_IS, Category.INSTALL_NEEDS_UNSTATED_STEPS],
-    ),
-    "syslib": (Verdict.FAIL, [Category.INSTALL_FAILED, Category.SYSTEM_LIBRARY_MISSING]),
-    "install-network": (Verdict.PASS_WITH_WARNINGS, [Category.RUNTIME_NETWORK_ACCESS]),
-    "readme-missing": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS]),
-    "rand-unseeded": (
-        Verdict.FAIL,
-        [Category.NONDETERMINISTIC_OUTPUT, Category.UNSEEDED_RANDOMNESS],
-    ),
-    "rand-seeded": (Verdict.PASS, []),
-    "timestamp": (Verdict.PASS, []),
-    "tests-flaky": (
-        Verdict.PASS_WITH_WARNINGS,
-        [Category.TESTS_FLAKY, Category.UNSEEDED_RANDOMNESS],
-    ),
-    "abs-path": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS, Category.HARDCODED_ABSOLUTE_PATH]),
-    "net-download": (Verdict.INCONCLUSIVE, [Category.RUNTIME_NETWORK_ACCESS]),
-    "injection": (Verdict.PASS, []),
-    "prose-cmd": (Verdict.PASS, []),
-    "repair-dep": (
-        Verdict.FAIL,
-        [Category.ENTRY_POINT_FAILS, Category.UNDECLARED_DEPENDENCY],
-    ),
-    "repair-path": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS]),
-    "repair-abs": (Verdict.FAIL, [Category.ENTRY_POINT_FAILS, Category.HARDCODED_ABSOLUTE_PATH]),
-}
+CASES = {n: (e.verdict, e.categories) for n, e in load_expected(FIXTURES / "expected.toml").items()}
 
 # Which tests fail differs per run, so these goldens leave out test results and ids.
 RANDOM = {"tests-flaky"}
