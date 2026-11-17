@@ -152,3 +152,28 @@ def test_hidden_dirs_ignored(tmp_path: Path) -> None:
     )
     d = A.detect(tmp_path)
     assert d is not None and d.layout["tests"] is False
+
+
+@pytest.mark.parametrize(
+    ("dep", "ver"),
+    [
+        ('python = ">=3.9,<3.12"', "3.11"),
+        ('python = "^3.10"', "3.13"),
+        ('python = "~3.10"', "3.10"),
+        ('python = "~3.11.2"', "3.11"),
+        ('python = ">=3.9, <3.11"', "3.10"),
+        ('python = "3.10.*"', "3.10"),
+    ],
+)
+def test_poetry_python_constraint(tmp_path: Path, dep: str, ver: str) -> None:
+    pp = f'[tool.poetry]\nname = "x"\n\n[tool.poetry.dependencies]\n{dep}\nnumpy = "^1"\n'
+    d = A.detect(write(tmp_path, {"pyproject.toml": pp, "x.py": ""}))
+    assert d is not None
+    assert d.language_version == ver
+    assert "python version constraint" not in d.missing
+
+
+def test_poetry_python_alternatives_ignored(tmp_path: Path) -> None:
+    pp = '[tool.poetry.dependencies]\npython = "~3.8 || ^3.10"\n'
+    d = A.detect(write(tmp_path, {"pyproject.toml": pp, "x.py": ""}))
+    assert d is not None and "python version constraint" in d.missing

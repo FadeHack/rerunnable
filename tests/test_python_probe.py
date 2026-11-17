@@ -251,3 +251,9 @@ def test_scan_parses_on_oldest_supported() -> None:
     import ast
 
     ast.parse((SRC / "scan.py").read_text(), feature_version=(3, 10))
+
+
+def test_folders_above_a_package_are_local(tmp_path: Path) -> None:
+    write(tmp_path, {"src/recipies/__init__.py": "", "src/recipies/step.py": "", "a/b/c/d.py": ""})
+    local = set(scan.scan(str(tmp_path))["local"])
+    assert {"src", "recipies", "a", "b", "c"} <= local

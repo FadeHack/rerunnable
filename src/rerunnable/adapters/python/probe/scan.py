@@ -364,7 +364,8 @@ def source_files(root: str) -> tuple[list[str], set[str], bool]:
         dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP)
         py = sorted(f for f in fnames if f.endswith(".py"))
         if py and dirpath != root:
-            local.add(os.path.basename(dirpath))
+            for part in os.path.relpath(dirpath, root).split(os.sep):
+                local.add(part)
         for f in py:
             local.add(f[:-3])
             files.append(os.path.relpath(os.path.join(dirpath, f), root).replace(os.sep, "/"))

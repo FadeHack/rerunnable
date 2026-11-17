@@ -1,6 +1,7 @@
 import ast
 import configparser
 import os
+import re
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,27 @@ def pick_version(spec: str | None) -> tuple[str, bool]:
         return DEFAULT, False
     ok = [v for v in VERSIONS if s.contains(f"{v}.0") or s.contains(f"{v}.99")]
     return (ok[-1], True) if ok else (DEFAULT, False)
+
+
+POETRY = re.compile(r"(\^|~=|~|>=|<=|!=|==|>|<|=)?\s*(\d[\d.*]*)")
+
+
+def poetry_spec(s: str) -> str | None:
+    """A Poetry python constraint in PEP 440 form; None for alternatives (||) or '*'."""
+    if "||" in s:
+        return None
+    out = []
+    for op, ver in POETRY.findall(s):
+        nums = ver.split(".")
+        if op == "^" or op == "~" and len(nums) == 1:
+            out += [f">={ver}", f"<{int(nums[0]) + 1}"]
+        elif op == "~":
+            out += [f">={ver}", f"<{nums[0]}.{int(nums[1]) + 1}"]
+        elif op in ("", "="):
+            out.append(f"=={ver}")
+        else:
+            out.append(f"{op}{ver}")
+    return ",".join(out) or None
 
 
 def read_pyproject(p: Path) -> tuple[dict[str, Any], str | None]:
@@ -104,6 +126,9 @@ def detect(root: Path) -> Detection | None:
     project = pp.get("project", {})
 
     spec = project.get("requires-python")
+    poetry = pp.get("tool", {}).get("poetry", {}).get("dependencies", {}).get("python")
+    if not spec and isinstance(poetry, str):
+        spec = poetry_spec(poetry)
     if not spec and present("setup.cfg"):
         spec = setup_cfg_requires(root / "setup.cfg")
     if not spec and present("setup.py"):

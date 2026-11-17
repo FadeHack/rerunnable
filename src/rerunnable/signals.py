@@ -14,6 +14,14 @@ def listing(items: list[str]) -> str:
     return out
 
 
+def once(sites: list[str]) -> list[str]:
+    """Each site once, in order, with a count when one line has several calls."""
+    n: dict[str, int] = {}
+    for s in sites:
+        n[s] = n.get(s, 0) + 1
+    return [s if k == 1 else f"{s} ({k} calls)" for s, k in n.items()]
+
+
 def audit(sig: Signals, evidence: list[str]) -> Outcome:
     out = Outcome()
     libs: dict[str, list[str]] = {}
@@ -21,6 +29,8 @@ def audit(sig: Signals, evidence: list[str]) -> Outcome:
         if not r.seeded:
             where = f"{r.file}:{r.line} {r.call}" + (" (test code)" if r.test_only else "")
             libs.setdefault(r.lib, []).append(where)
+    for lib, sites in libs.items():
+        libs[lib] = once(sites)
     for lib in sorted(libs):
         out.findings.append(
             make(

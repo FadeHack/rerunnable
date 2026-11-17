@@ -76,3 +76,11 @@ def test_python_signals(tmp_path: Path) -> None:
     s = PythonAdapter().signals(DET, tmp_path, scan)
     assert [(r.lib, r.seeded) for r in s.random] == [("sklearn", True), ("random", False)]
     assert [p.value for p in s.paths] == ["/home/a"]
+
+
+def test_calls_on_one_line_listed_once() -> None:
+    sig = Signals(random=[use("numpy", line=34) for _ in range(4)] + [use("numpy", line=35)])
+    (f,) = audit(sig, ["e1"]).findings
+    assert f.detail.count("a.py:34") == 1
+    assert "a.py:34 numpy.x (4 calls)" in f.detail
+    assert "a.py:35 numpy.x\n" in f.detail + "\n"
