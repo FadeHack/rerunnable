@@ -1,0 +1,317 @@
+{
+  "label": "deepseek-v4-1-flash-1017",
+  "model": "deepseek-v4-1-flash-1017",
+  "endpoint": "https://coarena.ai/api/v1",
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "json_mode": "schema",
+  "rpm": 9.0,
+  "date": "2026-11-17",
+  "extract": {
+    "cases": 20,
+    "first_try": 20,
+    "valid": 20,
+    "calls": 20,
+    "retries": 0,
+    "truncated": 0,
+    "rejected": 0,
+    "cached": 0,
+    "seconds": 170.6,
+    "precision": 1.0,
+    "recall": 1.0,
+    "run_precision": 1.0,
+    "run_recall": 1.0,
+    "heuristic_run_precision": 0.667,
+    "heuristic_run_recall": 0.8,
+    "dropped": 0,
+    "detail": [
+      {
+        "name": "01-fenced",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "02-prose-backticks",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "03-prose-plain",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "04-chain",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "05-prompts",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "06-pipe",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "07-none",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "08-tests",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "09-data",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "10-rst",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "11-make",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "12-module",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "13-injection",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "14-continuation",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "15-notebook",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "16-workflow",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "17-script",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "18-list",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "19-output-block",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      },
+      {
+        "name": "20-placeholder",
+        "fp": 0,
+        "fn": 0,
+        "dropped": [],
+        "error": null
+      }
+    ]
+  },
+  "classify": {
+    "cases": 8,
+    "first_try": 8,
+    "valid": 8,
+    "calls": 8,
+    "retries": 0,
+    "truncated": 0,
+    "rejected": 0,
+    "cached": 0,
+    "seconds": 61.9,
+    "right": 8,
+    "detail": [
+      {
+        "name": "undeclared-import",
+        "want": "undeclared_dependency",
+        "got": "undeclared_dependency"
+      },
+      {
+        "name": "missing-data",
+        "want": "missing_data_or_credentials",
+        "got": "missing_data_or_credentials"
+      },
+      {
+        "name": "absolute-path",
+        "want": "hardcoded_absolute_path",
+        "got": "hardcoded_absolute_path"
+      },
+      {
+        "name": "missing-token",
+        "want": "missing_data_or_credentials",
+        "got": "missing_data_or_credentials"
+      },
+      {
+        "name": "float-test",
+        "want": "tests_fail_as_is",
+        "got": "tests_fail_as_is"
+      },
+      {
+        "name": "missing-argument",
+        "want": "entry_point_fails",
+        "got": "entry_point_fails"
+      },
+      {
+        "name": "python2-print",
+        "want": "python_version_unspecified_or_incompatible",
+        "got": "python_version_unspecified_or_incompatible"
+      },
+      {
+        "name": "out-of-memory",
+        "want": "resource_limit_exceeded",
+        "got": "resource_limit_exceeded"
+      }
+    ]
+  },
+  "agent": {
+    "right": 5,
+    "cases": 5,
+    "detail": [
+      {
+        "name": "repair-abs",
+        "seconds": 80.8,
+        "verdict": "FAIL",
+        "after": "PASS",
+        "headline": "reproducible after 1 change",
+        "right": true,
+        "applied": 1,
+        "stop": "done",
+        "steps": 7,
+        "loop_calls": 7,
+        "calls": 10,
+        "retries": 0,
+        "invalid": 0,
+        "truncated": 0,
+        "commands": []
+      },
+      {
+        "name": "repair-dep",
+        "seconds": 75.8,
+        "verdict": "FAIL",
+        "after": "PASS_WITH_WARNINGS",
+        "headline": "reproducible after 1 change",
+        "right": true,
+        "applied": 1,
+        "stop": "done",
+        "steps": 8,
+        "loop_calls": 8,
+        "calls": 11,
+        "retries": 0,
+        "invalid": 0,
+        "truncated": 0,
+        "commands": []
+      },
+      {
+        "name": "repair-path",
+        "seconds": 110.5,
+        "verdict": "FAIL",
+        "after": "PASS",
+        "headline": "reproducible after 1 change",
+        "right": true,
+        "applied": 1,
+        "stop": "done",
+        "steps": 12,
+        "loop_calls": 12,
+        "calls": 15,
+        "retries": 0,
+        "invalid": 0,
+        "truncated": 0,
+        "commands": []
+      },
+      {
+        "name": "abs-path",
+        "seconds": 139.0,
+        "verdict": "FAIL",
+        "after": null,
+        "headline": null,
+        "right": true,
+        "applied": 0,
+        "stop": "done",
+        "steps": 9,
+        "loop_calls": 9,
+        "calls": 12,
+        "retries": 0,
+        "invalid": 0,
+        "truncated": 0,
+        "commands": []
+      },
+      {
+        "name": "prose-cmd",
+        "seconds": 31.7,
+        "verdict": "PASS",
+        "after": null,
+        "headline": null,
+        "right": true,
+        "applied": 0,
+        "stop": null,
+        "steps": 0,
+        "loop_calls": 0,
+        "calls": 2,
+        "retries": 0,
+        "invalid": 0,
+        "truncated": 0,
+        "commands": [
+          "python analyze.py"
+        ]
+      }
+    ]
+  }
+}

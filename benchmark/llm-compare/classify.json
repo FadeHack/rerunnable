@@ -1,0 +1,50 @@
+[
+  {
+    "name": "undeclared-import",
+    "argv": ["python", "run.py"],
+    "log": "Traceback (most recent call last):\n  File \"/work/run.py\", line 3, in <module>\n    import tabulate\nModuleNotFoundError: No module named 'tabulate'\n",
+    "want": "undeclared_dependency"
+  },
+  {
+    "name": "missing-data",
+    "argv": ["python", "run.py"],
+    "log": "Traceback (most recent call last):\n  File \"/work/run.py\", line 3, in <module>\n    df = pd.read_csv('data/raw.csv')\nFileNotFoundError: [Errno 2] No such file or directory: 'data/raw.csv'\n",
+    "want": "missing_data_or_credentials"
+  },
+  {
+    "name": "absolute-path",
+    "argv": ["python", "run.py"],
+    "log": "Traceback (most recent call last):\n  File \"/work/run.py\", line 3, in <module>\n    open('/home/alice/thesis/data.csv')\nFileNotFoundError: [Errno 2] No such file or directory: '/home/alice/thesis/data.csv'\n",
+    "want": "hardcoded_absolute_path"
+  },
+  {
+    "name": "missing-token",
+    "argv": ["python", "run.py"],
+    "log": "Traceback (most recent call last):\n  File \"/work/run.py\", line 3, in <module>\n    token = os.environ['API_TOKEN']\nKeyError: 'API_TOKEN'\n",
+    "want": "missing_data_or_credentials"
+  },
+  {
+    "name": "float-test",
+    "argv": ["pytest", "-q"],
+    "log": "F.\n=== FAILURES ===\n___ test_mean ___\n    assert mean([0.1, 0.2]) == 0.15\nE   assert 0.15000000000000002 == 0.15\nFAILED tests/test_stats.py::test_mean\n1 failed, 1 passed\n",
+    "want": "tests_fail_as_is"
+  },
+  {
+    "name": "missing-argument",
+    "argv": ["python", "run.py"],
+    "log": "usage: run.py [-h] --input INPUT\nrun.py: error: the following arguments are required: --input\n",
+    "want": "entry_point_fails"
+  },
+  {
+    "name": "python2-print",
+    "argv": ["python", "run.py"],
+    "log": "  File \"/work/run.py\", line 4\n    print \"done\"\n    ^^^^^^^^^^^^\nSyntaxError: Missing parentheses in call to 'print'. Did you mean print(...)?\n",
+    "want": "python_version_unspecified_or_incompatible"
+  },
+  {
+    "name": "out-of-memory",
+    "argv": ["python", "run.py"],
+    "log": "Traceback (most recent call last):\n  File \"/work/run.py\", line 3, in <module>\n    x = np.zeros((200000, 200000))\nnumpy.core._exceptions._ArrayMemoryError: Unable to allocate 298. GiB for an array\n",
+    "want": "resource_limit_exceeded"
+  }
+]

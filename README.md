@@ -40,6 +40,8 @@ export RERUNNABLE_LLM_MODEL=...
 
 The key is never logged, cached, or written to reports.
 
+The models we tested and the recommended settings are in [docs/llm.md](docs/llm.md).
+
 ## Exit codes
 
 | Code | Meaning |
