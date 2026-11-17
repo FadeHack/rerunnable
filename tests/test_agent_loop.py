@@ -198,6 +198,8 @@ def test_needed() -> None:
     why = "needs network access, which the sandbox blocks"
     assert needed([], [Inconclusive(item="command `python get.py`", reason=why)])
     assert not needed([], [Inconclusive(item="command `python a.py`", reason=MISSING_DATA)])
+    gap = "no build for this platform of pyqt5-qt5"
+    assert not needed([], [Inconclusive(item="install", reason=gap)])
 
 
 def test_brief_wraps_findings_hints_and_logs(tmp_path: Path) -> None:

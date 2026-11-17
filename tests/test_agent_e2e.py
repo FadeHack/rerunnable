@@ -85,7 +85,7 @@ def test_prose_command_is_found_and_run(tmp_path: Path) -> None:
 
 
 @pytest.mark.docker
-@pytest.mark.parametrize("name", ["repair-abs", "repair-dep", "repair-path"])
+@pytest.mark.parametrize("name", ["repair-abs", "repair-dep", "repair-path", "repair-pin"])
 def test_fixed_after_one_change(name: str, tmp_path: Path) -> None:
     r, root = replay(name, tmp_path)
     assert r.verdict == r.baseline.verdict == Verdict.FAIL

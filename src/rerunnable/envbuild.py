@@ -10,6 +10,7 @@ from rerunnable.sandbox import Sandbox, killed, timed_out
 STAGE = "env"
 SNAPSHOT = "env/snapshot.txt"
 MAX_LOG = 1024**2
+NO_BUILD = "no build for this platform of"
 
 Diagnose = Callable[[str], list[FindingDraft]]
 Gaps = Callable[[str], list[str]]
@@ -162,7 +163,7 @@ def install(
                 return EnvResult(False, out)
             missing, ids = platform_gap(sb, plan, e, gaps, checks)
             if missing:
-                why = f"no build for this platform of {', '.join(missing)}"
+                why = f"{NO_BUILD} {', '.join(missing)}"
                 out.inconclusive.append(Inconclusive(item="install", reason=why, evidence=ids))
                 return EnvResult(False, out)
             out.findings.append(

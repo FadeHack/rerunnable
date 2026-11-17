@@ -1,0 +1,244 @@
+{
+  "agent": {
+    "budget": null,
+    "cached": 0,
+    "invalid": 0,
+    "mode": "disabled",
+    "model": null,
+    "notes": [],
+    "prompts": [],
+    "reason": null,
+    "retries": 0,
+    "stop": null,
+    "truncated": 0,
+    "used": null
+  },
+  "baseline": {
+    "counts": {
+      "critical": 1
+    },
+    "excluded": [],
+    "verdict": "FAIL"
+  },
+  "checks": [
+    {
+      "check": "install",
+      "outcome": "failed"
+    },
+    {
+      "check": "tests",
+      "outcome": "not_run"
+    },
+    {
+      "check": "dependencies",
+      "outcome": "not_run"
+    },
+    {
+      "check": "entry_points",
+      "outcome": "not_run"
+    },
+    {
+      "check": "determinism",
+      "outcome": "not_run"
+    }
+  ],
+  "checks_not_run": [
+    "dependencies",
+    "determinism",
+    "entry_points",
+    "tests"
+  ],
+  "checks_run": [
+    "install"
+  ],
+  "dependencies": [],
+  "determinism": null,
+  "discovery": {
+    "found": {
+      "conda": [],
+      "lock": [],
+      "manifest": [
+        "pyproject.toml"
+      ],
+      "requirements": [],
+      "test_config": []
+    },
+    "generic": {
+      "ci": [],
+      "dockerfile": [],
+      "makefile": [],
+      "readme": [
+        "README.md"
+      ]
+    },
+    "missing": [
+      "lock file"
+    ]
+  },
+  "evidence": [
+    {
+      "cmd": [
+        "docker",
+        "version"
+      ],
+      "exit_code": 0,
+      "id": "e0001",
+      "stage": "meta"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0002",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0003",
+      "stage": "discovery"
+    },
+    {
+      "cmd": [
+        "docker",
+        "build"
+      ],
+      "exit_code": 0,
+      "id": "e0004",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "image"
+      ],
+      "exit_code": 0,
+      "id": "e0005",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0006",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0007",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0008",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0009",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0010",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 1,
+      "id": "e0011",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0013",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "ps"
+      ],
+      "exit_code": 0,
+      "id": "e0014",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0015",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0016",
+      "stage": "cleanup"
+    }
+  ],
+  "execution": null,
+  "findings": [
+    {
+      "category": "install_failed",
+      "evidence": [
+        "e0011"
+      ],
+      "id": "f-ec49cf8656",
+      "severity": "critical",
+      "stage": "env",
+      "title": "Install step 'install project' failed"
+    }
+  ],
+  "inconclusive": [],
+  "packages": null,
+  "repair": null,
+  "run": {
+    "adapter": "python",
+    "language_version": "3.13",
+    "languages": {
+      "Python": 3
+    },
+    "license": null,
+    "tree_sha256": "b8a34e0eedfb193ed6b11278bff5282d20d3ecafad71c5974e353e113cb263fa"
+  },
+  "summary": null,
+  "test_runs": null,
+  "tests": null,
+  "verdict": "FAIL"
+}

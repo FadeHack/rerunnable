@@ -220,6 +220,8 @@ def check_tree(
         extra["environment"] = env.environment
         if not env.ok:
             on("env", "failed")
+            if mode is not None and not repaired:
+                agent_stages(mode, store, sb, ad, path, plan.env, run_id, opts, out, meta, on)
             return extra
         on("env", f"{env.environment.packages if env.environment else '?'} packages")
 

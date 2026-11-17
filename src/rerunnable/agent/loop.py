@@ -8,7 +8,7 @@ from typing import Literal
 
 from rerunnable.agent.policy import block, patch_paths
 from rerunnable.agent.tools import Change, Result, Tools
-from rerunnable.envbuild import log_text
+from rerunnable.envbuild import NO_BUILD, log_text
 from rerunnable.evidence import Store
 from rerunnable.execute import MISSING_DATA
 from rerunnable.findings import RANK, Finding, Inconclusive, Severity
@@ -78,7 +78,11 @@ def needed(findings: list[Finding], inconclusive: list[Inconclusive]) -> bool:
     for f in findings:
         if f.scope == "as_is" and f.severity == Severity.CRITICAL:
             return True
-    return any(i.item not in SETUP and i.reason not in UNFIXABLE for i in inconclusive)
+    for i in inconclusive:
+        if i.item in SETUP or i.reason in UNFIXABLE or i.reason.startswith(NO_BUILD):
+            continue
+        return True
+    return False
 
 
 def failing(store: Store, findings: list[Finding]) -> list[tuple[str, str]]:

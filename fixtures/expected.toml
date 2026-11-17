@@ -116,3 +116,7 @@ categories = ["tests_not_found"]
 [mem-limit]
 verdict = "INCONCLUSIVE"
 categories = ["resource_limit_exceeded"]
+
+[repair-pin]
+verdict = "FAIL"
+categories = ["install_failed"]
