@@ -1,5 +1,6 @@
 import json
 import os
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from rerunnable import __version__, commands, doctor, versus
 from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
 from rerunnable.bench import gate, repos
+from rerunnable.bench import run as brun
 from rerunnable.config import ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
@@ -236,3 +238,59 @@ def check_cmd(path: Path = typer.Argument(..., help="A benchmark list (CSV).")) 
         raise typer.Exit(Exit.USAGE) from e
     for line in repos.lines(rs):
         typer.echo(line)
+
+
+def show(o: brun.Outcome, n: int, total: int) -> None:
+    what = o.verdict or o.reason
+    typer.echo(f"[{n}/{total}] {o.id:<14} {o.status:<11} {what}  {o.seconds:.0f} s")
+
+
+@bench.command("run")
+def bench_run_cmd(
+    path: Path = typer.Argument(..., help="A benchmark list (CSV)."),
+    out: Path = typer.Option(Path("bench"), help="Bench directory: state and run output."),
+    no_llm: bool = typer.Option(False, "--no-llm", help="Baseline pass: no model calls."),
+    concurrency: int = typer.Option(1, min=1, max=2, help="Repos audited at once."),
+    cap: float = typer.Option(1800, min=120, help="Hard limit per repo, seconds."),
+    redo: list[str] = typer.Option([], help="Rerun this id even if finished. Repeatable."),
+    llm_cache: Path | None = typer.Option(None, help="Model reply cache directory."),
+    rpm: float | None = typer.Option(None, min=0.1, help="Model requests per minute, in total."),
+) -> None:
+    """Audit every included repo of a list, resuming where the last batch stopped."""
+    try:
+        rs = repos.load(path)
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    unknown = set(redo) - {r.id for r in rs}
+    if unknown:
+        typer.echo(f"error: --redo ids not in the list: {', '.join(sorted(unknown))}", err=True)
+        raise typer.Exit(Exit.USAGE)
+    mode = "no-llm"
+    if not no_llm:
+        try:
+            cfg = llm_config(load_env())
+        except ValueError as e:
+            typer.echo(f"error: {e}", err=True)
+            raise typer.Exit(Exit.USAGE) from e
+        if cfg is None:
+            typer.echo("error: the agent pass needs the RERUNNABLE_LLM_* settings", err=True)
+            raise typer.Exit(Exit.USAGE)
+        mode = "agent"
+        rpm = rpm or cfg.rpm
+    plan = brun.Plan(mode=mode, cap=cap, concurrency=concurrency, rpm=rpm, llm_cache=llm_cache)
+    total = sum(r.included for r in rs)
+    seen = [0]
+
+    def on(o: brun.Outcome) -> None:
+        seen[0] += 1
+        show(o, seen[0], total)
+
+    try:
+        res = brun.run_all(rs, out, plan, __version__, brun.spawn(plan), set(redo), on)
+    except brun.Interrupted as e:
+        n = sum(o.status != "interrupted" for o in e.done)
+        typer.echo(f"interrupted after {n} repos; run again to resume", err=True)
+        raise typer.Exit(130) from None
+    c = Counter(o.status for o in res)
+    typer.echo(", ".join(f"{n} {s}" for s, n in sorted(c.items())))
