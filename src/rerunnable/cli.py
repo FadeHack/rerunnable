@@ -9,7 +9,7 @@ from rich.console import Console
 from rerunnable import __version__, commands, doctor, versus
 from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
-from rerunnable.bench import gate
+from rerunnable.bench import gate, repos
 from rerunnable.config import ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
@@ -224,3 +224,15 @@ def gate_cmd(
             typer.echo(line)
     if not g.passed:
         raise typer.Exit(Exit.FAIL)
+
+
+@bench.command("check")
+def check_cmd(path: Path = typer.Argument(..., help="A benchmark list (CSV).")) -> None:
+    """Validate a benchmark list and print its counts."""
+    try:
+        rs = repos.load(path)
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    for line in repos.lines(rs):
+        typer.echo(line)
