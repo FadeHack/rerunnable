@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -106,7 +107,11 @@ def check_limits(env: Mapping[str, str]) -> Check | None:
 
 
 def check_disk(path: str) -> Check:
-    free = shutil.disk_usage(path).free
+    """Free space where the output will go; a directory not made yet counts as its parent's."""
+    near = Path(path).absolute()
+    while not near.exists() and near != near.parent:
+        near = near.parent
+    free = shutil.disk_usage(near).free
     detail = f"{free / GIB:.1f} GiB free at {path}"
     if free < MIN_DISK:
         return Check("disk", "fail", detail)

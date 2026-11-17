@@ -2,6 +2,7 @@ import io
 import json
 import subprocess
 from collections import namedtuple
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 
@@ -208,3 +209,9 @@ def test_network_ok(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_network_down(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(doctor, "urlopen", raise_(URLError("offline")))
     assert doctor.check_network().status == "fail"
+
+
+def test_disk_for_an_output_dir_not_made_yet(tmp_path: Path) -> None:
+    c = doctor.check_disk(str(tmp_path / "bench" / "pilot"))
+    assert c.status in ("ok", "warn", "fail")
+    assert "bench/pilot" in c.detail
