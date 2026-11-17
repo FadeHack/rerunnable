@@ -230,3 +230,8 @@ class Adapter(Protocol):
     def platform_gaps(self, log: str) -> list[str]:
         """Packages an install log says have no build for the container's platform."""
         ...
+
+    def wheel_checks(self, log: str) -> dict[str, list[str]]:
+        """Package to a command that succeeds when a build of it exists for another
+        platform; for packages the log shows failing to build from source."""
+        ...

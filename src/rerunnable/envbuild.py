@@ -13,6 +13,7 @@ MAX_LOG = 1024**2
 
 Diagnose = Callable[[str], list[FindingDraft]]
 Gaps = Callable[[str], list[str]]
+Checks = Callable[[str], dict[str, list[str]]]
 
 
 @dataclass
@@ -87,6 +88,7 @@ def build(
     hosts: list[str] | None = None,
     diagnose: Diagnose | None = None,
     gaps: Gaps | None = None,
+    checks: Checks | None = None,
 ) -> EnvResult:
     out = Outcome()
     img, ids = sb.ensure_image(plan.image)
@@ -97,7 +99,7 @@ def build(
         return EnvResult(False, out)
     sb.create_volume()
     if hosts is None:
-        return install(sb, plan, img, out, diagnose, gaps)
+        return install(sb, plan, img, out, diagnose, gaps, checks)
     ok, ids = sb.start_network(hosts)
     if not ok:
         sb.stop_network()
@@ -105,10 +107,25 @@ def build(
         out.inconclusive.append(Inconclusive(item="environment", reason=why, evidence=ids))
         return EnvResult(False, out)
     try:
-        return install(sb, plan, img, out, diagnose, gaps)
+        return install(sb, plan, img, out, diagnose, gaps, checks)
     finally:
         e, reqs = sb.stop_network()
         out.findings += network_findings(e, reqs)
+
+
+def platform_gap(
+    sb: Sandbox, plan: EnvPlan, e: Evidence, gaps: Gaps | None, checks: Checks | None
+) -> tuple[list[str], list[str]]:
+    """Packages behind a failed step that only lack a build for this platform."""
+    log = log_text(sb.store, e)
+    missing = gaps(log) if gaps else []
+    ids = [e.id]
+    for name, argv in (checks(log) if checks else {}).items():
+        c = sb.run("install", argv, plan.env, STAGE, timeout=300)
+        ids.append(c.id)
+        if c.exit_code == 0 and name not in missing:
+            missing.append(name)
+    return missing, ids
 
 
 def install(
@@ -118,6 +135,7 @@ def install(
     out: Outcome,
     diagnose: Diagnose | None,
     gaps: Gaps | None = None,
+    checks: Checks | None = None,
 ) -> EnvResult:
     harness: list[str] = []
     for step in plan.steps:
@@ -142,10 +160,10 @@ def install(
                     )
                 )
                 return EnvResult(False, out)
-            missing = gaps(log_text(sb.store, e)) if gaps else []
+            missing, ids = platform_gap(sb, plan, e, gaps, checks)
             if missing:
                 why = f"no build for this platform of {', '.join(missing)}"
-                out.inconclusive.append(Inconclusive(item="install", reason=why, evidence=[e.id]))
+                out.inconclusive.append(Inconclusive(item="install", reason=why, evidence=ids))
                 return EnvResult(False, out)
             out.findings.append(
                 make(

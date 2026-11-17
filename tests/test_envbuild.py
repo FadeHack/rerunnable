@@ -148,3 +148,29 @@ def test_no_wheels_for_this_platform_is_inconclusive(tmp_path: Path) -> None:
     assert i.item == "install"
     assert "pyqt5-qt5" in i.reason and "platform" in i.reason
     assert i.evidence
+
+
+RASTERIO = (
+    "error: Failed to build `rasterio==1.3.9`\n  cause: The build backend returned an error\n"
+)
+PROBE = "uv pip install --dry-run --no-deps --only-binary :all:"
+
+
+def test_source_build_with_a_wheel_elsewhere_is_inconclusive(tmp_path: Path) -> None:
+    a = PythonAdapter()
+    probe = " ".join(a.wheel_checks(RASTERIO)["rasterio"])
+    sb = FakeSandbox(tmp_path, {"install .": (1, RASTERIO), probe: (0, "")})
+    r = build(sb, PLAN, diagnose=a.diagnose, gaps=a.platform_gaps, checks=a.wheel_checks)
+    assert cats(r) == []
+    (i,) = r.outcome.inconclusive
+    assert "rasterio" in i.reason and len(i.evidence) == 2
+    assert ("install", probe.split()) in sb.calls
+
+
+def test_source_build_with_no_wheel_anywhere_fails(tmp_path: Path) -> None:
+    a = PythonAdapter()
+    probe = " ".join(a.wheel_checks(RASTERIO)["rasterio"])
+    sb = FakeSandbox(tmp_path, {"install .": (1, RASTERIO), probe: (1, "no usable wheels")})
+    r = build(sb, PLAN, diagnose=a.diagnose, gaps=a.platform_gaps, checks=a.wheel_checks)
+    assert Category.INSTALL_FAILED in cats(r)
+    assert r.outcome.inconclusive == []

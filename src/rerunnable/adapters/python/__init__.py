@@ -118,5 +118,8 @@ class PythonAdapter:
     def platform_gaps(self, log: str) -> list[str]:
         return diagnose.platform_gaps(log)
 
+    def wheel_checks(self, log: str) -> dict[str, list[str]]:
+        return diagnose.wheel_checks(log)
+
     def signals(self, det: Detection, repo: Path, scan: Path) -> Signals:
         return signals.read(scan)

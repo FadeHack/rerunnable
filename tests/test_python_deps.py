@@ -326,3 +326,14 @@ def test_missing_files(log: str, paths: list[str]) -> None:
 )
 def test_platform_gaps(log: str, names: list[str]) -> None:
     assert PythonAdapter().platform_gaps(log) == names
+
+
+def test_wheel_checks() -> None:
+    log = "error: Failed to build `rasterio==1.3.9`\nerror: Failed to build `Foo.Bar==2.0rc1`\n"
+    got = PythonAdapter().wheel_checks(log)
+    assert list(got) == ["rasterio", "Foo.Bar"]
+    a = got["rasterio"]
+    assert a[:3] == ["uv", "pip", "install"] and a[-1] == "rasterio==1.3.9"
+    assert "--dry-run" in a and ":all:" in a
+    assert a[a.index("--python-platform") + 1] == "x86_64-manylinux_2_28"
+    assert PythonAdapter().wheel_checks("fine") == {}

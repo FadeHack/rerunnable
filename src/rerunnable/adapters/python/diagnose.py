@@ -103,6 +103,34 @@ def platform_gaps(log: str) -> list[str]:
     return out
 
 
+SOURCE_BUILD = re.compile(r"Failed to build `([\w.-]+)==([^`\s]+)`")
+REFERENCE = "x86_64-manylinux_2_28"
+
+
+def wheel_checks(log: str) -> dict[str, list[str]]:
+    """For each package that failed to build from source, a resolve-only command that
+    succeeds when that version has a wheel for x86_64 Linux."""
+    out: dict[str, list[str]] = {}
+    for m in SOURCE_BUILD.finditer(log):
+        name, ver = m.group(1), m.group(2)
+        out.setdefault(
+            name,
+            [
+                "uv",
+                "pip",
+                "install",
+                "--dry-run",
+                "--no-deps",
+                "--only-binary",
+                ":all:",
+                "--python-platform",
+                REFERENCE,
+                f"{name}=={ver}",
+            ],
+        )
+    return out
+
+
 def missing_files(log: str) -> list[str]:
     """Paths the program tried to open and could not find, in log order."""
     out: list[str] = []
