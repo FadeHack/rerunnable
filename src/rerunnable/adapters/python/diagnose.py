@@ -8,7 +8,7 @@ from rerunnable.findings import Category
 SYSTEM = [
     (re.compile(r"fatal error: ([\w./+-]+\.h): No such file or directory"), "header"),
     (re.compile(r"cannot find -l([\w.+-]+)"), "linker library"),
-    (re.compile(r"(lib[\w+-]+\.so[\w.]*): cannot open shared object file"), "shared library"),
+    (re.compile(r"(lib[\w.+-]*?\.so[\w.]*): cannot open shared object file"), "shared library"),
     (re.compile(r"Package '?([\w.+-]+)'? was not found in the pkg-config search path"), "package"),
 ]
 UNSAT = re.compile(r"requirements are unsatisfiable|ResolutionImpossible|conflicting dependencies")

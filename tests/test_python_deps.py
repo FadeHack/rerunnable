@@ -220,6 +220,7 @@ def test_diagnose_missing_package_is_not_a_conflict() -> None:
         (GCC, "yaml.h"),
         ("/usr/bin/ld: cannot find -lhdf5: No such file or directory", "hdf5"),
         ("ImportError: libGL.so.1: cannot open shared object file: No such file", "libGL.so.1"),
+        ("ImportError: libtk8.6.so: cannot open shared object file: No such file", "libtk8.6.so"),
         ("Package 'cairo' was not found in the pkg-config search path", "cairo"),
     ],
 )
