@@ -182,7 +182,15 @@ def dep_sets(
     return DepSets(
         declared=ds,
         uses=uses(scan, runtime, names),
-        installed=[Dist(name=d["name"], version=d["version"], tool=d["tool"]) for d in dists],
+        installed=[
+            Dist(
+                name=d["name"],
+                version=d["version"],
+                tool=d["tool"],
+                requires=d.get("requires", []),
+            )
+            for d in dists
+        ],
         locked=bool(det.found["lock"]),
         traced=bool(runtime),
         drafts=conflicts(ds) + version_drafts(det, scan["versions"]),

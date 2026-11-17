@@ -93,6 +93,22 @@ def test_unused() -> None:
     assert cats(s) == [want]
 
 
+def test_not_unused_when_another_package_needs_it() -> None:
+    s = sets(
+        [dec("rich"), dec("mdurl"), dec("six")],
+        [use("rich")],
+        installed=[
+            Dist(name="rich", version="1", requires=["markdown-it-py"]),
+            Dist(name="markdown-it-py", version="1", requires=["mdurl"]),
+            Dist(name="mdurl", version="1"),
+            Dist(name="six", version="1"),
+            Dist(name="the-project", version="1", requires=["rich", "mdurl", "six"]),
+        ],
+    )
+    want = (C.UNUSED_DECLARED_DEPENDENCY, Severity.LOW, "six is declared but never used")
+    assert cats(s) == [want]
+
+
 def test_unused_skips_tools_dev_and_uninstalled() -> None:
     s = sets(
         [dec("rich"), dec("setuptools"), dec("ruff", scope="dev"), dec("pywin32")],

@@ -133,6 +133,7 @@ class Dist(Model):
     name: str
     version: str
     tool: bool = False
+    requires: list[str] = []
 
 
 class DepSets(Model):

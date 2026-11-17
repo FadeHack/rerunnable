@@ -374,6 +374,22 @@ def source_files(root: str) -> tuple[list[str], set[str], bool]:
     return files, local, False
 
 
+REQ_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def requires(d: metadata.Distribution) -> list[str]:
+    """Names this distribution depends on, leaving out those behind an extra."""
+    out = set()
+    for r in d.requires or []:
+        _, _, marker = r.partition(";")
+        if "extra" in marker:
+            continue
+        m = REQ_NAME.match(r.strip())
+        if m:
+            out.add(canon(m.group(0)))
+    return sorted(out)
+
+
 def dists() -> list[dict[str, Any]]:
     mods: dict[str, set[str]] = {}
     for m, ds in metadata.packages_distributions().items():
@@ -392,6 +408,7 @@ def dists() -> list[dict[str, Any]]:
             "version": d.version,
             "modules": ms,
             "tool": plugin or not importable,
+            "requires": requires(d),
         }
     return [out[k] for k in sorted(out)]
 

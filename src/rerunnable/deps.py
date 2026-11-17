@@ -42,6 +42,19 @@ def where(u: Use) -> str:
     return f" ({', '.join(u.where)})" if u.where else ""
 
 
+def reachable(start: set[str | None], graph: dict[str, list[str]]) -> set[str]:
+    """Everything the used packages depend on, directly or through others."""
+    seen: set[str] = set()
+    todo = [n for n in start if n]
+    while todo:
+        n = todo.pop()
+        for r in graph.get(n, []):
+            if r not in seen:
+                seen.add(r)
+                todo.append(r)
+    return seen
+
+
 def audit(s: DepSets, evidence: list[str]) -> DepResult:
     out = Outcome(checks=["dependencies"])
     status: dict[str, Status] = {}
@@ -99,12 +112,13 @@ def audit(s: DepSets, evidence: list[str]) -> DepResult:
             )
 
     used = {u.dist for u in third if u.static or u.runtime}
+    needed = reachable(used, {d.name: d.requires for d in s.installed})
     default = sorted({d.name for d in s.declared if d.scope == "default"})
     for name in default:
         dist = installed.get(name)
         if dist is None:
             status.setdefault(name, "not_installed")
-        elif not dist.tool and name not in used:
+        elif not dist.tool and name not in used and name not in needed:
             status[name] = "unused"
             add(
                 Category.UNUSED_DECLARED_DEPENDENCY,

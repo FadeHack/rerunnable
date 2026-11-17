@@ -100,6 +100,8 @@ def test_stdlib_and_dists(tmp_path: Path) -> None:
     names = {d["name"]: d for d in out["dists"]}
     assert "packaging" in names["packaging"]["modules"]
     assert names["packaging"]["tool"] is False
+    assert "pydantic-core" in names["pydantic"]["requires"]
+    assert "email-validator" not in names["pydantic"]["requires"]
 
 
 def test_tests_folder_counts_as_test() -> None:
