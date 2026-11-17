@@ -12,6 +12,7 @@ from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
 from rerunnable.bench import gate, repos
 from rerunnable.bench import run as brun
+from rerunnable.bench import summary as bsum
 from rerunnable.config import ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
@@ -294,3 +295,31 @@ def bench_run_cmd(
         raise typer.Exit(130) from None
     c = Counter(o.status for o in res)
     typer.echo(", ".join(f"{n} {s}" for s, n in sorted(c.items())))
+
+
+@bench.command("summarize")
+def summarize_cmd(
+    path: Path = typer.Argument(..., help="The benchmark list (CSV) the pass ran."),
+    bench_dir: Path = typer.Argument(..., help="The pass's bench directory."),
+    other: Path | None = typer.Option(None, "--against", help="Another pass's bench directory."),
+) -> None:
+    """Benchmark metrics from finished reports; writes summary.json and summary.md."""
+    try:
+        rs = repos.load(path)
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    for d in [bench_dir, other]:
+        if d is not None and not (d / brun.STATE).is_file():
+            typer.echo(f"error: no {brun.STATE} in {d}", err=True)
+            raise typer.Exit(Exit.USAGE)
+    es = bsum.gather(rs, bench_dir)
+    s = bsum.summarize(es)
+    vs = None
+    if other is not None:
+        vs = bsum.against(es, bsum.gather(rs, other))
+    data = {"list": str(path), "tool_version": __version__, "summary": s, "against": vs}
+    (bench_dir / "summary.json").write_text(json.dumps(data, indent=2) + "\n")
+    md = bsum.markdown(s, vs)
+    (bench_dir / "summary.md").write_text(md)
+    typer.echo(md)

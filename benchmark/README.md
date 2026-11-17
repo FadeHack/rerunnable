@@ -45,3 +45,19 @@ Each included repo is audited by its own `rerunnable run` process into `<out>/ru
 - Without `--no-llm` the pass runs in agent mode and needs the `RERUNNABLE_LLM_*` settings.
 
 Use one output directory per pass.
+
+## Summary
+
+```
+rerunnable bench summarize benchmark/pilot.csv bench/pilot-agent --against bench/pilot-nollm
+```
+
+Reads only the list, `state.jsonl` and the finished reports, and writes `summary.json` and `summary.md` into the bench directory. A report counts only if it is for the listed commit.
+
+- Every listed repo counts, excluded ones included. Excluded repos count as INCONCLUSIVE; tool errors, timeouts and repos not yet run have no verdict.
+- Coverage is the share of listed repos that reached PASS, PASS_WITH_WARNINGS or FAIL.
+- Category counts use as-is findings only, not findings on the repaired copy.
+- Inconclusive reasons are grouped with quoted step and command names replaced by `<step>`.
+- Time is the audit's own start to end, median and p90 (nearest rank).
+- Agent passes add: verdict changes against the baseline, repairs tried (at least one applied change and a rerun) and passed (rerun verdict PASS or PASS_WITH_WARNINGS), retry, invalid and truncated rates per model call, cache hits, and commands added by extraction.
+- `--against` compares two passes over the same list: coverage, verdict changes, median time.
