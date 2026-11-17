@@ -259,3 +259,9 @@ def test_sweep_removes_labelled_leftovers(tmp_path: Path) -> None:
     brun.sweep(tmp_path)
     ls = ["docker", "volume", "ls", "-q", "--filter", f"label={label}"]
     assert subprocess.run(ls, capture_output=True, text=True).stdout.strip() == ""
+
+
+def test_tool_version_adds_the_revision(tmp_path: Path) -> None:
+    v = brun.tool_version("1.0")
+    assert v.startswith("1.0+") and len(v) > 4
+    assert brun.tool_version("1.0", tmp_path) == "1.0"

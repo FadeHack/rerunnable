@@ -56,6 +56,18 @@ class Outcome:
     reason: str = ""
 
 
+def tool_version(version: str, src: Path = Path(__file__).parent) -> str:
+    """The version plus the git revision when run from a checkout, so a code change
+    between batches is a different tool for resume."""
+    r = subprocess.run(
+        ["git", "-C", str(src), "describe", "--always", "--dirty", "--abbrev=12"],
+        capture_output=True,
+        text=True,
+    )
+    rev = r.stdout.strip()
+    return f"{version}+{rev}" if r.returncode == 0 and rev else version
+
+
 def argv(r: Repo, dest: Path, plan: Plan) -> list[str]:
     """The audit's own budget ends before the cap, so the cap only catches hangs."""
     budget = max(plan.cap - MARGIN, 60)

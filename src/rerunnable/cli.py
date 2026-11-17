@@ -299,7 +299,8 @@ def bench_run_cmd(
         show(o, seen[0], total)
 
     try:
-        res = brun.run_all(rs, out, plan, __version__, brun.spawn(plan), set(redo), on)
+        ver = brun.tool_version(__version__)
+        res = brun.run_all(rs, out, plan, ver, brun.spawn(plan), set(redo), on)
     except brun.Interrupted as e:
         n = sum(o.status != "interrupted" for o in e.done)
         typer.echo(f"interrupted after {n} repos; run again to resume", err=True)
