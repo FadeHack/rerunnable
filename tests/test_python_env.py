@@ -7,6 +7,7 @@ def det(**layout: object) -> Detection:
         "installable": True,
         "test_extras": [],
         "test_groups": [],
+        "tests": ["tests/test_a.py"],
     }
     reqs = layout.pop("requirements", [])
     return Detection(
@@ -49,6 +50,11 @@ def test_requirements_only() -> None:
         "install requirements.txt",
         "install test runner",
     ]
+
+
+def test_no_tests_no_runner() -> None:
+    p = env.plan(det(tests=[]))
+    assert names(p) == ["create environment", "install project"]
 
 
 def test_every_version_has_image() -> None:

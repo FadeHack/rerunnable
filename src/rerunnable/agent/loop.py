@@ -10,6 +10,7 @@ from rerunnable.agent.policy import block, patch_paths
 from rerunnable.agent.tools import Change, Result, Tools
 from rerunnable.envbuild import log_text
 from rerunnable.evidence import Store
+from rerunnable.execute import MISSING_DATA
 from rerunnable.findings import RANK, Finding, Inconclusive, Severity
 from rerunnable.llm.ask import RETRIES, ask
 from rerunnable.llm.classify import Hint
@@ -24,7 +25,13 @@ FINDINGS = 12
 LOGS = 3
 LOG = 1500
 DETAIL = 200
-UNFIXABLE = {"hit a limit", "test run hit a limit", "run budget spent", "out of scope"}
+UNFIXABLE = {
+    "hit a limit",
+    "test run hit a limit",
+    "run budget spent",
+    "out of scope",
+    MISSING_DATA,
+}
 SETUP = {"intake", "audit", "environment"}
 
 Stop = Literal["done", "steps", "calls", "time", "error"]

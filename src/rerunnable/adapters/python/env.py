@@ -70,14 +70,15 @@ def plan(det: Detection) -> EnvPlan:
         for g in lay["test_groups"]:
             argv += ["--group", g]
         steps.append(Step(name="install project", argv=argv))
-    steps.append(
-        Step(
-            name="install test runner",
-            argv=["uv", "pip", "install", "pytest"],
-            unless=["python", "-c", "import pytest"],
-            harness=True,
+    if lay.get("tests"):
+        steps.append(
+            Step(
+                name="install test runner",
+                argv=["uv", "pip", "install", "pytest"],
+                unless=["python", "-c", "import pytest"],
+                harness=True,
+            )
         )
-    )
     return EnvPlan(
         image=image(det.language_version),
         env=ENV_VARS,

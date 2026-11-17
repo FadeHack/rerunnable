@@ -104,3 +104,15 @@ categories = ["entry_point_fails"]
 [repair-abs]
 verdict = "FAIL"
 categories = ["entry_point_fails", "hardcoded_absolute_path"]
+
+[data-missing]
+verdict = "INCONCLUSIVE"
+categories = ["missing_data_or_credentials"]
+
+[tests-none]
+verdict = "INCONCLUSIVE"
+categories = ["tests_not_found"]
+
+[mem-limit]
+verdict = "INCONCLUSIVE"
+categories = ["resource_limit_exceeded"]

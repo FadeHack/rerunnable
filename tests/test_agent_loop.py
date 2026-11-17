@@ -9,6 +9,7 @@ from rerunnable.agent.loop import KEEP, Budget, brief, message, needed, run
 from rerunnable.agent.tools import Tools
 from rerunnable.commands import now
 from rerunnable.evidence import LLMTrace
+from rerunnable.execute import MISSING_DATA
 from rerunnable.findings import Category, Finding, Inconclusive, Severity, make
 from rerunnable.llm.classify import Hint
 from rerunnable.llm.provider import LLMError, Reply
@@ -196,6 +197,7 @@ def test_needed() -> None:
     assert not needed([], [Inconclusive(item="audit", reason="out of scope")])
     why = "needs network access, which the sandbox blocks"
     assert needed([], [Inconclusive(item="command `python get.py`", reason=why)])
+    assert not needed([], [Inconclusive(item="command `python a.py`", reason=MISSING_DATA)])
 
 
 def test_brief_wraps_findings_hints_and_logs(tmp_path: Path) -> None:

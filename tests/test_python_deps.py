@@ -275,3 +275,30 @@ def test_diagnose_url_without_error_is_not_network() -> None:
 def test_diagnose_network_line_kept_whole() -> None:
     (d,) = diagnose("OSError: [Errno 101] Network is unreachable")
     assert d.detail.endswith("Network is unreachable")
+
+
+@pytest.mark.parametrize(
+    "log,paths",
+    [
+        (
+            "FileNotFoundError: [Errno 2] No such file or directory: 'data/obs.csv'",
+            ["data/obs.csv"],
+        ),
+        ('OSError: [Errno 2] No such file or directory: "raw/x.h5"', ["raw/x.h5"]),
+        ("FileNotFoundError: data/counts.txt not found.", ["data/counts.txt"]),
+        (
+            "FileNotFoundError: [Errno 2] Unable to synchronously open file "
+            "(unable to open file: name = 'cube.h5', errno = 2)",
+            ["cube.h5"],
+        ),
+        (
+            "FileNotFoundError: [Errno 2] No such file or directory: 'a.csv'\n"
+            "FileNotFoundError: [Errno 2] No such file or directory: 'a.csv'",
+            ["a.csv"],
+        ),
+        ("python: can't open file '/work/run.py': [Errno 2] No such file or directory", []),
+        ("ModuleNotFoundError: No module named 'tabulate'", []),
+    ],
+)
+def test_missing_files(log: str, paths: list[str]) -> None:
+    assert PythonAdapter().missing_files(log) == paths

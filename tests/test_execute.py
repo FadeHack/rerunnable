@@ -6,7 +6,7 @@ from fakes import FakeSandbox
 from rerunnable.adapters.base import Candidate, Detection, FindingDraft
 from rerunnable.adapters.python import PythonAdapter
 from rerunnable.evidence import LLMTrace
-from rerunnable.execute import MAX_RUN, run_entry_points
+from rerunnable.execute import MAX_RUN, MISSING_DATA, run_entry_points
 from rerunnable.findings import Category, Severity
 from rerunnable.llm.extract import Found
 
@@ -147,3 +147,43 @@ def test_rows_default_to_heuristic(tmp_path: Path) -> None:
     sb = FakeSandbox(tmp_path / "run", {})
     res = go(sb, repo(tmp_path, "pip install .", "python fit.py"))
     assert {x.origin for x in res.rows} == {"heuristic"}
+
+
+def missing(path: str) -> str:
+    return f"Traceback\nFileNotFoundError: [Errno 2] No such file or directory: '{path}'\n"
+
+
+def test_missing_input_data_is_inconclusive(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {"python fit.py": (1, missing("data/obs.csv"))})
+    r = go(sb, repo(tmp_path, "python fit.py"))
+    (f,) = r.outcome.findings
+    assert f.category == Category.MISSING_DATA_OR_CREDENTIALS
+    assert f.severity == Severity.HIGH
+    assert "data/obs.csv" in f.detail
+    assert f.evidence == r.rows[0].runs
+    assert r.rows[0].status == "inconclusive"
+    (i,) = r.outcome.inconclusive
+    assert i.reason == MISSING_DATA
+
+
+def test_missing_path_under_workdir_counts_as_repo_path(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {"python fit.py": (1, missing("/work/data/obs.csv"))})
+    r = go(sb, repo(tmp_path, "python fit.py"))
+    assert [f.category for f in r.outcome.findings] == [Category.MISSING_DATA_OR_CREDENTIALS]
+    assert "data/obs.csv" in r.outcome.findings[0].detail
+
+
+def test_file_in_repo_is_not_missing_data(tmp_path: Path) -> None:
+    r = repo(tmp_path, "python fit.py")
+    (r / "data").mkdir()
+    (r / "data" / "obs.csv").write_text("x\n1\n")
+    sb = FakeSandbox(tmp_path / "run", {"python fit.py": (1, missing("data/obs.csv"))})
+    res = go(sb, r)
+    assert [f.category for f in res.outcome.findings] == [Category.ENTRY_POINT_FAILS]
+
+
+def test_absolute_path_is_not_missing_data(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {"python fit.py": (1, missing("/Users/ana/obs.csv"))})
+    r = go(sb, repo(tmp_path, "python fit.py"))
+    assert [f.category for f in r.outcome.findings] == [Category.ENTRY_POINT_FAILS]
+    assert r.rows[0].status == "failed"

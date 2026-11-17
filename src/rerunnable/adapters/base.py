@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from rerunnable.findings import Category, Severity
 
-INTERFACE_VERSION = 4
+INTERFACE_VERSION = 5
 
 # Paths inside every sandbox container.
 SRC = "/src"
@@ -219,3 +219,5 @@ class Adapter(Protocol):
     def signals(self, det: Detection, repo: Path, scan: Path) -> Signals: ...
 
     def installs(self, argv: list[str]) -> bool: ...
+
+    def missing_files(self, log: str) -> list[str]: ...

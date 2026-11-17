@@ -105,5 +105,8 @@ class PythonAdapter:
     def installs(self, argv: list[str]) -> bool:
         return entry.installs(argv)
 
+    def missing_files(self, log: str) -> list[str]:
+        return diagnose.missing_files(log)
+
     def signals(self, det: Detection, repo: Path, scan: Path) -> Signals:
         return signals.read(scan)

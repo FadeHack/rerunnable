@@ -21,6 +21,11 @@ NETWORK = re.compile(
     r"|nodename nor servname provided|NameResolutionError|NewConnectionError"
     r"|Failed to establish a new connection|urlopen error|Network is unreachable"
 )
+MISSING = [
+    re.compile(r"\[Errno 2\] No such file or directory: ['\"]([^'\"]+)['\"]"),
+    re.compile(r"FileNotFoundError: (\S+) not found\."),
+    re.compile(r"\[Errno 2\] Unable to .*?name = '([^']+)'"),
+]
 HOSTS = [
     re.compile(r"host='([\w.-]+)'"),
     re.compile(r"Failed to resolve '([\w.-]+)'"),
@@ -80,4 +85,16 @@ def diagnose(log: str) -> list[FindingDraft]:
     net = network(log)
     if net:
         out.append(net)
+    return out
+
+
+def missing_files(log: str) -> list[str]:
+    """Paths the program tried to open and could not find, in log order."""
+    out: list[str] = []
+    for line in log.splitlines():
+        for rx in MISSING:
+            m = rx.search(line)
+            if m and m.group(1) not in out:
+                out.append(m.group(1))
+                break
     return out
