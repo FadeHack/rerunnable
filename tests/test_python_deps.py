@@ -302,3 +302,27 @@ def test_diagnose_network_line_kept_whole() -> None:
 )
 def test_missing_files(log: str, paths: list[str]) -> None:
     assert PythonAdapter().missing_files(log) == paths
+
+
+@pytest.mark.parametrize(
+    "log,names",
+    [
+        (
+            "Because all versions of pyqt5-qt5 have no wheels with a matching platform tag "
+            "(e.g., `manylinux_2_41_aarch64`)",
+            ["pyqt5-qt5"],
+        ),
+        (
+            "Because foo==1.2 has no wheels with a matching platform tag (e.g., `x`) and bar",
+            ["foo"],
+        ),
+        (
+            "Because torch==2.1.0+cu121 has no wheels with a matching Python ABI tag "
+            "(e.g., `cp312`)",
+            [],
+        ),
+        ("all fine", []),
+    ],
+)
+def test_platform_gaps(log: str, names: list[str]) -> None:
+    assert PythonAdapter().platform_gaps(log) == names

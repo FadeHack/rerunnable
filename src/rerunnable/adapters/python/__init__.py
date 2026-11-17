@@ -115,5 +115,8 @@ class PythonAdapter:
     def missing_files(self, log: str) -> list[str]:
         return diagnose.missing_files(log)
 
+    def platform_gaps(self, log: str) -> list[str]:
+        return diagnose.platform_gaps(log)
+
     def signals(self, det: Detection, repo: Path, scan: Path) -> Signals:
         return signals.read(scan)

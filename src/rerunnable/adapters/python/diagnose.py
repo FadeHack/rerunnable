@@ -88,6 +88,21 @@ def diagnose(log: str) -> list[FindingDraft]:
     return out
 
 
+NO_WHEEL = re.compile(
+    r"(?:all versions of ([\w.-]+) have|([\w.-]+)==\S+ has) no wheels with a matching platform tag"
+)
+
+
+def platform_gaps(log: str) -> list[str]:
+    """Packages with no wheel for the container's platform, in log order."""
+    out: list[str] = []
+    for m in NO_WHEEL.finditer(log):
+        name = m.group(1) or m.group(2)
+        if name not in out:
+            out.append(name)
+    return out
+
+
 def missing_files(log: str) -> list[str]:
     """Paths the program tried to open and could not find, in log order."""
     out: list[str] = []

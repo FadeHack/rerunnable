@@ -12,6 +12,7 @@ SNAPSHOT = "env/snapshot.txt"
 MAX_LOG = 1024**2
 
 Diagnose = Callable[[str], list[FindingDraft]]
+Gaps = Callable[[str], list[str]]
 
 
 @dataclass
@@ -81,7 +82,11 @@ def network_findings(e: Evidence, reqs: list[dict[str, object]]) -> list[Finding
 
 
 def build(
-    sb: Sandbox, plan: EnvPlan, hosts: list[str] | None = None, diagnose: Diagnose | None = None
+    sb: Sandbox,
+    plan: EnvPlan,
+    hosts: list[str] | None = None,
+    diagnose: Diagnose | None = None,
+    gaps: Gaps | None = None,
 ) -> EnvResult:
     out = Outcome()
     img, ids = sb.ensure_image(plan.image)
@@ -92,7 +97,7 @@ def build(
         return EnvResult(False, out)
     sb.create_volume()
     if hosts is None:
-        return install(sb, plan, img, out, diagnose)
+        return install(sb, plan, img, out, diagnose, gaps)
     ok, ids = sb.start_network(hosts)
     if not ok:
         sb.stop_network()
@@ -100,14 +105,19 @@ def build(
         out.inconclusive.append(Inconclusive(item="environment", reason=why, evidence=ids))
         return EnvResult(False, out)
     try:
-        return install(sb, plan, img, out, diagnose)
+        return install(sb, plan, img, out, diagnose, gaps)
     finally:
         e, reqs = sb.stop_network()
         out.findings += network_findings(e, reqs)
 
 
 def install(
-    sb: Sandbox, plan: EnvPlan, img: str, out: Outcome, diagnose: Diagnose | None
+    sb: Sandbox,
+    plan: EnvPlan,
+    img: str,
+    out: Outcome,
+    diagnose: Diagnose | None,
+    gaps: Gaps | None = None,
 ) -> EnvResult:
     harness: list[str] = []
     for step in plan.steps:
@@ -131,6 +141,11 @@ def install(
                         evidence=[e.id],
                     )
                 )
+                return EnvResult(False, out)
+            missing = gaps(log_text(sb.store, e)) if gaps else []
+            if missing:
+                why = f"no build for this platform of {', '.join(missing)}"
+                out.inconclusive.append(Inconclusive(item="install", reason=why, evidence=[e.id]))
                 return EnvResult(False, out)
             out.findings.append(
                 make(

@@ -34,14 +34,14 @@ id,url,commit,source,domain,license,status,reason
 ## Running
 
 ```
-rerunnable bench run benchmark/pilot.csv --out bench/pilot-nollm --no-llm --platform linux/amd64
-rerunnable bench run benchmark/pilot.csv --out bench/pilot-agent --platform linux/amd64
+rerunnable bench run benchmark/pilot.csv --out bench/pilot-nollm --no-llm
+rerunnable bench run benchmark/pilot.csv --out bench/pilot-agent
 ```
 
 Each included repo is audited by its own `rerunnable run` process into `<out>/runs/<id>/`, with the process output in `bench.log` there. `<out>/state.jsonl` gets one line per finished attempt. Starting again skips every repo whose report exists for the same commit, tool version and mode, and retries tool errors and timeouts; `--redo <id>` forces one repo. Ctrl-C stops the running audits and removes their containers; nothing is recorded for them.
 
 - `--cap`: hard limit per repo in seconds (default 1800). The audit's own budget is the cap minus 5 minutes.
-- `--platform`: container platform. Benchmark runs use `linux/amd64`, the platform most people would rerun these repos on; on an arm64 host it runs under emulation. Resume treats a different platform as a different pass.
+- `--platform`: container platform, default the host's. Benchmark runs use the host (linux/arm64 here): emulating linux/amd64 crashed polars, which would read as a repo failure. A package with no build for the platform makes the install inconclusive, not a failure. Resume treats a different platform as a different pass.
 - `--concurrency`: 1 or 2 repos at once. The model request rate (`--rpm` or `RERUNNABLE_LLM_RPM`) is split between them.
 - Without `--no-llm` the pass runs in agent mode and needs the `RERUNNABLE_LLM_*` settings.
 

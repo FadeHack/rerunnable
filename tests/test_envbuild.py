@@ -128,3 +128,23 @@ def test_install_drops_network_drafts(tmp_path: Path) -> None:
 
     assert [f.title for f in diagnosed(sb, e, diag, "env")] == ["lib"]
     assert [f.title for f in diagnosed(sb, e, diag, "exec")] == ["net", "lib"]
+
+
+QT = (
+    "error: No solution found when resolving dependencies\n"
+    "  cause: Because all versions of pyqt5-qt5 have no wheels with a matching platform tag "
+    "(e.g., `manylinux_2_41_aarch64`) and pyqt5>=5.15.11 depends on pyqt5-qt5, we can conclude "
+    "that pyqt5>=5.15.11 cannot be used.\n"
+)
+
+
+def test_no_wheels_for_this_platform_is_inconclusive(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {"install .": (1, QT)})
+    a = PythonAdapter()
+    r = build(sb, PLAN, diagnose=a.diagnose, gaps=a.platform_gaps)
+    assert not r.ok
+    assert cats(r) == []
+    (i,) = r.outcome.inconclusive
+    assert i.item == "install"
+    assert "pyqt5-qt5" in i.reason and "platform" in i.reason
+    assert i.evidence

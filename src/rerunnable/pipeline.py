@@ -207,7 +207,8 @@ def check_tree(
     try:
         on("env", "building environment")
         plan = ad.env_plan(det)
-        env = build_env(sb, plan, hosts=ad.allow_hosts(det, path), diagnose=ad.diagnose)
+        hosts = ad.allow_hosts(det, path)
+        env = build_env(sb, plan, hosts=hosts, diagnose=ad.diagnose, gaps=ad.platform_gaps)
         out.extend(env.outcome)
         extra["environment"] = env.environment
         if not env.ok:
