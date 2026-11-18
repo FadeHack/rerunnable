@@ -2,7 +2,7 @@
 
 - `llm-compare/`: the model comparison behind [docs/llm.md](../docs/llm.md).
 - `select/`: how the list was drawn from JOSS.
-- `repos.csv`: the benchmark list. `pilot.csv`: the pilot set, used to tune the batch settings and never counted in the results.
+- `repos.csv`: the benchmark list, frozen at tag `bench-list-v1`. After that it changes only through a recorded decision, and the reason goes in the row or the commit message. `pilot.csv`: the pilot set, used to tune the batch settings and never counted in the results.
 
 ## Selection
 
