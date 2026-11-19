@@ -219,7 +219,9 @@ def table(head: list[str], rows: list[list[Any]]) -> list[str]:
     return out + [""]
 
 
-def markdown(s: dict[str, Any], vs: dict[str, Any] | None = None) -> str:
+def markdown(
+    s: dict[str, Any], vs: dict[str, Any] | None = None, val: dict[str, Any] | None = None
+) -> str:
     cov = s["coverage"]
     out = ["# Benchmark summary", ""]
     out.append(
@@ -272,4 +274,27 @@ def markdown(s: dict[str, Any], vs: dict[str, Any] | None = None) -> str:
         out.append(f"Median time {secs(mt['first'])} here, {secs(mt['second'])} there.")
         out += [f"Same verdict on {vs['same']} of {vs['repos']}.", ""]
         out += table(["change", "repos"], [[k, n] for k, n in vs["changes"].items()])
+    if val:
+        out += validation(val)
     return "\n".join(out).rstrip() + "\n"
+
+
+def share(x: float | None) -> str:
+    return "n/a" if x is None else pct(x)
+
+
+def validation(v: dict[str, Any]) -> list[str]:
+    c = v["counts"]
+    out = ["## Validation", ""]
+    out.append(
+        f"{v['labelled']} findings labelled ({c['correct']} correct, {c['wrong']} wrong, "
+        f"{c['unclear']} unclear), {v['unlabelled']} not yet."
+    )
+    out.append(f"Precision {share(v['raw'])} over the sample, {share(v['weighted'])} weighted")
+    out += ["by each category's share of findings. Unclear labels are left out.", ""]
+    rows = [
+        [k, x["correct"], x["wrong"], x["unclear"], share(x["precision"])]
+        for k, x in v["categories"].items()
+    ]
+    out += table(["category", "correct", "wrong", "unclear", "precision"], rows)
+    return out

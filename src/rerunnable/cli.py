@@ -13,6 +13,7 @@ from rerunnable.agent.mode import Mode
 from rerunnable.bench import gate, repos
 from rerunnable.bench import run as brun
 from rerunnable.bench import summary as bsum
+from rerunnable.bench import validate as bval
 from rerunnable.config import ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
@@ -309,6 +310,40 @@ def bench_run_cmd(
     typer.echo(", ".join(f"{n} {s}" for s, n in sorted(c.items())))
 
 
+@bench.command("sample")
+def sample_cmd(
+    path: Path = typer.Argument(..., help="The benchmark list (CSV) the pass ran."),
+    bench_dir: Path = typer.Argument(..., help="The pass's bench directory."),
+    n: int = typer.Option(30, "--n", help="How many findings to draw."),
+    seed: int = typer.Option(1, help="Seed for the draw."),
+) -> None:
+    """Draw findings for human labels into <bench>/validation.csv."""
+    try:
+        rs = repos.load(path)
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    out = bench_dir / bval.FILE
+    if out.exists():
+        typer.echo(f"error: {out} exists; move it away to draw again", err=True)
+        raise typer.Exit(Exit.USAGE)
+    if not (bench_dir / brun.STATE).is_file():
+        typer.echo(f"error: no {brun.STATE} in {bench_dir}", err=True)
+        raise typer.Exit(Exit.USAGE)
+    es = bsum.gather(rs, bench_dir)
+    state = brun.load_state(bench_dir / brun.STATE)
+    runs = {e.repo.id: bench_dir / state[e.repo.id]["run"] for e in es if e.report is not None}
+    try:
+        rows = bval.sample(es, n, seed, runs, bench_dir)
+    except ValueError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    bval.write(out, rows)
+    cats = len({r.category for r in rows})
+    typer.echo(f"{len(rows)} findings from {cats} categories written to {out}")
+    typer.echo(f"Fill the label column with {', '.join(bval.LABELS)}, then run bench summarize.")
+
+
 @bench.command("summarize")
 def summarize_cmd(
     path: Path = typer.Argument(..., help="The benchmark list (CSV) the pass ran."),
@@ -330,8 +365,22 @@ def summarize_cmd(
     vs = None
     if other is not None:
         vs = bsum.against(es, bsum.gather(rs, other))
-    data = {"list": str(path), "tool_version": __version__, "summary": s, "against": vs}
+    val = None
+    labels = bench_dir / bval.FILE
+    if labels.is_file():
+        try:
+            val = bval.precision(bval.read(labels), bval.sizes(es))
+        except ValueError as e:
+            typer.echo(f"error: {labels}: {e}", err=True)
+            raise typer.Exit(Exit.USAGE) from e
+    data = {
+        "list": str(path),
+        "tool_version": __version__,
+        "summary": s,
+        "against": vs,
+        "validation": val,
+    }
     (bench_dir / "summary.json").write_text(json.dumps(data, indent=2) + "\n")
-    md = bsum.markdown(s, vs)
+    md = bsum.markdown(s, vs, val)
     (bench_dir / "summary.md").write_text(md)
     typer.echo(md)
