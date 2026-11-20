@@ -62,3 +62,19 @@ Reads only the list, `state.jsonl` and the finished reports, and writes `summary
 - Time is the audit's own start to end, median and p90 (nearest rank).
 - Agent passes add: verdict changes against the baseline, repairs tried (at least one applied change and a rerun) and passed (rerun verdict PASS or PASS_WITH_WARNINGS), retry, invalid and truncated rates per model call, cache hits, and commands added by extraction.
 - `--against` compares two passes over the same list: coverage, verdict changes, median time.
+
+## Validation
+
+```
+rerunnable bench sample benchmark/repos.csv bench/full-nollm
+```
+
+Draws 30 as-is findings above info (seed 1), one per category first and the rest at random, into `validation.csv` with empty `label` (correct, wrong, unclear) and `note` columns. It refuses to overwrite an existing file. `summarize` then reports precision raw and weighted by each category's share of all findings; unclear labels count in neither direction. A second rater's labels in `validation-second.csv` add their own precision and the agreement between the two.
+
+## Export
+
+```
+rerunnable bench export benchmark/repos.csv bench/full-nollm bench/full-agent --out dataset
+```
+
+Writes a dataset to a new or empty directory: the list, one folder per pass with `state.jsonl`, the summary, labels and per run `report.json`, `report.md`, config, evidence, logs trimmed to their last 32 KB, package snapshot, network requests and the small tool artifacts (test results, scans, repair diffs), plus the model replies the runs used under `<pass>/llm/`. Repository source, files the repos wrote, HTML reports and the tool's probe scripts are left out. Host paths become `<bench>` and `~`, token-shaped strings `<redacted>`, emails in logs `<email>`; a model reply containing a token is left out, since editing it would break its key. A `README.md` datasheet and `MANIFEST.sha256` (check with `shasum -a 256 -c`) are generated. `bench summarize` runs on an exported pass and gives the same numbers.

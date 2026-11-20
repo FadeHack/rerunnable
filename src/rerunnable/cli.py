@@ -10,11 +10,12 @@ from rich.console import Console
 from rerunnable import __version__, commands, doctor, versus
 from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
+from rerunnable.bench import export as bexp
 from rerunnable.bench import gate, repos
 from rerunnable.bench import run as brun
 from rerunnable.bench import summary as bsum
 from rerunnable.bench import validate as bval
-from rerunnable.config import ENV_FILE, llm_config, merged_env
+from rerunnable.config import API_KEY, ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
 from rerunnable.findings import Verdict, counts
 from rerunnable.intake import MAX_BYTES
@@ -392,3 +393,24 @@ def summarize_cmd(
     md = bsum.markdown(s, vs, val, second, agree)
     (bench_dir / "summary.md").write_text(md)
     typer.echo(md)
+
+
+@bench.command("export")
+def export_cmd(
+    path: Path = typer.Argument(..., help="The benchmark list (CSV) the passes ran."),
+    benches: list[Path] = typer.Argument(..., help="Bench directories, one per pass."),
+    out: Path = typer.Option(Path("dataset"), help="Dataset directory; must be new or empty."),
+) -> None:
+    """Write a shareable dataset: reports, trimmed logs, model replies, a manifest."""
+    try:
+        rs = repos.load(path)
+        res = bexp.export(rs, benches, out, secrets=[load_env().get(API_KEY, "")])
+    except (OSError, ValueError) as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
+    runs = ", ".join(f"{k} {v} runs" for k, v in res["passes"].items())
+    typer.echo(f"{len(res['passes'])} passes written to {out} ({runs})")
+    cached = sum(res["cache"].values())
+    typer.echo(f"{cached} model replies kept, {len(res['dropped'])} left out for tokens")
+    for d in res["dropped"]:
+        typer.echo(f"  left out: {d}")
