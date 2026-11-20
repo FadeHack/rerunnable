@@ -365,22 +365,30 @@ def summarize_cmd(
     vs = None
     if other is not None:
         vs = bsum.against(es, bsum.gather(rs, other))
-    val = None
+    val = second = agree = None
     labels = bench_dir / bval.FILE
-    if labels.is_file():
-        try:
-            val = bval.precision(bval.read(labels), bval.sizes(es))
-        except ValueError as e:
-            typer.echo(f"error: {labels}: {e}", err=True)
-            raise typer.Exit(Exit.USAGE) from e
+    other_labels = bench_dir / bval.SECOND
+    try:
+        if labels.is_file():
+            rows = bval.read(labels)
+            val = bval.precision(rows, bval.sizes(es))
+            if other_labels.is_file():
+                more = bval.read(other_labels)
+                second = bval.precision(more, bval.sizes(es))
+                agree = bval.agreement(rows, more)
+    except ValueError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(Exit.USAGE) from e
     data = {
         "list": str(path),
         "tool_version": __version__,
         "summary": s,
         "against": vs,
         "validation": val,
+        "second": second,
+        "agreement": agree,
     }
     (bench_dir / "summary.json").write_text(json.dumps(data, indent=2) + "\n")
-    md = bsum.markdown(s, vs, val)
+    md = bsum.markdown(s, vs, val, second, agree)
     (bench_dir / "summary.md").write_text(md)
     typer.echo(md)

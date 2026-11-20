@@ -11,6 +11,7 @@ from rerunnable.bench.summary import Entry
 from rerunnable.findings import Finding, Severity
 
 FILE = "validation.csv"
+SECOND = "validation-second.csv"
 COLUMNS = [
     "repo",
     "commit",
@@ -157,3 +158,18 @@ def precision(rows: list[Row], sizes: dict[str, int]) -> dict[str, Any]:
 
 def sizes(es: list[Entry]) -> dict[str, int]:
     return dict(Counter(str(f.category) for _, f in pool(es)))
+
+
+def agreement(first: list[Row], second: list[Row]) -> dict[str, Any]:
+    """How often two raters gave the same label, over findings both labelled."""
+    a = {(r.repo, r.finding): r for r in first}
+    b = {(r.repo, r.finding): r for r in second}
+    if a.keys() != b.keys():
+        raise ValueError("the two label files must cover the same findings")
+    both = [k for k in a if a[k].label and b[k].label]
+    differ = [
+        {"repo": k[0], "finding": k[1], "first": a[k].label, "second": b[k].label}
+        for k in both
+        if a[k].label != b[k].label
+    ]
+    return {"both": len(both), "same": len(both) - len(differ), "differ": differ}

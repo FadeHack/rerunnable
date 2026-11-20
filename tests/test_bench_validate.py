@@ -11,7 +11,17 @@ from rerunnable import cli
 from rerunnable.bench.repos import Repo
 from rerunnable.bench.repos import write as write_list
 from rerunnable.bench.summary import Entry
-from rerunnable.bench.validate import COLUMNS, Row, pool, precision, read, sample, write
+from rerunnable.bench.validate import (
+    COLUMNS,
+    SECOND,
+    Row,
+    agreement,
+    pool,
+    precision,
+    read,
+    sample,
+    write,
+)
 from rerunnable.findings import Category, Finding, Severity
 
 
@@ -170,3 +180,34 @@ def test_cli_sample_then_summarize(tmp_path: Path) -> None:
     data = json.loads((b / "summary.json").read_text())
     assert data["validation"]["raw"] == 1.0
     assert "## Validation" in res.output
+
+
+def test_agreement_between_two_raters() -> None:
+    a = labelled(("tests_fail_as_is", "correct"), ("tests_fail_as_is", "wrong"), ("x", ""))
+    b = labelled(("tests_fail_as_is", "correct"), ("tests_fail_as_is", "unclear"), ("x", "wrong"))
+    g = agreement(a, b)
+    assert g["both"] == 2 and g["same"] == 1
+    assert g["differ"] == [{"repo": "a", "finding": "f1", "first": "wrong", "second": "unclear"}]
+
+
+def test_agreement_needs_the_same_sample() -> None:
+    a = labelled(("tests_fail_as_is", "correct"))
+    b = [replace(a[0], finding="other")]
+    with pytest.raises(ValueError, match="same findings"):
+        agreement(a, b)
+
+
+def test_cli_summarize_with_a_second_rater(tmp_path: Path) -> None:
+    lst, b = bench(tmp_path)
+    CliRunner().invoke(cli.app, ["bench", "sample", str(lst), str(b), "--n", "6"])
+    rows = read(b / "validation.csv")
+    write(b / "validation.csv", [replace(r, label="correct") for r in rows])
+    second = [replace(r, label="wrong" if i == 0 else "correct") for i, r in enumerate(rows)]
+    write(b / SECOND, second)
+    res = CliRunner().invoke(cli.app, ["bench", "summarize", str(lst), str(b)])
+    assert res.exit_code == 0, res.output
+    data = json.loads((b / "summary.json").read_text())
+    assert data["validation"]["raw"] == 1.0
+    assert data["second"]["raw"] == pytest.approx(5 / 6)
+    assert data["agreement"]["same"] == 5
+    assert "Second reading" in res.output and "agree on 5 of 6" in res.output

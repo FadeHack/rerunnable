@@ -220,7 +220,11 @@ def table(head: list[str], rows: list[list[Any]]) -> list[str]:
 
 
 def markdown(
-    s: dict[str, Any], vs: dict[str, Any] | None = None, val: dict[str, Any] | None = None
+    s: dict[str, Any],
+    vs: dict[str, Any] | None = None,
+    val: dict[str, Any] | None = None,
+    second: dict[str, Any] | None = None,
+    agree: dict[str, Any] | None = None,
 ) -> str:
     cov = s["coverage"]
     out = ["# Benchmark summary", ""]
@@ -276,6 +280,16 @@ def markdown(
         out += table(["change", "repos"], [[k, n] for k, n in vs["changes"].items()])
     if val:
         out += validation(val)
+    if second and agree:
+        out += ["### Second reading", ""]
+        c = second["counts"]
+        out.append(
+            f"{c['correct']} correct, {c['wrong']} wrong, {c['unclear']} unclear: precision "
+            f"{share(second['raw'])} over the sample, {share(second['weighted'])} weighted."
+        )
+        out += [f"The two readings agree on {agree['same']} of {agree['both']}.", ""]
+        rows = [[d["repo"], d["finding"], d["first"], d["second"]] for d in agree["differ"]]
+        out += table(["repo", "finding", "first", "second"], rows)
     return "\n".join(out).rstrip() + "\n"
 
 
