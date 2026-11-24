@@ -154,3 +154,76 @@ def test_conflict_rules(tmp_path: Path, a: str, b: str, clash: bool) -> None:
 def test_conflict_within_one_file(tmp_path: Path) -> None:
     write(tmp_path, {"requirements.txt": "six==1\nsix==2\n"})
     assert len(conflicts(declared(tmp_path))) == 1
+
+
+def test_poetry_tables(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "pyproject.toml": """
+[tool.poetry.dependencies]
+python = ">=3.10,<3.15"
+pandas = "^2.1"
+scipy = "~1.11.2"
+tqdm = "*"
+numpy = [
+    { version = ">=1.26.4,<2.3.0", python = "<3.14" },
+    { version = ">=2.3.2,<3.0.0", python = ">=3.14" },
+]
+kloppy = { version = "3.15.0", optional = true }
+mylib = { git = "https://github.com/o/mylib.git", rev = "abc" }
+[tool.poetry.extras]
+kloppy = ["kloppy"]
+[tool.poetry.group.test.dependencies]
+pytest = "^8"
+[tool.poetry.dev-dependencies]
+black = "23.1.0"
+"""
+        },
+    )
+    got = {(d.name, d.scope, d.group, d.pin) for d in declared(tmp_path)}
+    assert got == {
+        ("pandas", "default", None, "bounded"),
+        ("scipy", "default", None, "bounded"),
+        ("tqdm", "default", None, "none"),
+        ("numpy", "default", None, "bounded"),
+        ("kloppy", "optional", "kloppy", "exact"),
+        ("mylib", "default", None, "exact"),
+        ("pytest", "dev", "test", "bounded"),
+        ("black", "dev", "dev", "exact"),
+    }
+    by = {d.name: d for d in declared(tmp_path)}
+    assert by["pandas"].spec == "<3,>=2.1"
+    assert by["scipy"].spec == "<1.12,>=1.11.2"
+    assert by["mylib"].url == "https://github.com/o/mylib.git"
+
+
+def test_workspace_member_manifests(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "pyproject.toml": "[tool.uv.workspace]\nmembers = ['packages/*']\n",
+            "packages/a/pyproject.toml": "[project]\nname = 'a'\ndependencies = ['zarr>=3']\n",
+        },
+    )
+    got = {(d.name, d.scope, d.source) for d in declared(tmp_path)}
+    assert got == {("zarr", "default", "packages/a/pyproject.toml")}
+
+
+def test_docs_requirements_are_read_as_dev(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "requirements.txt": "numpy\n",
+            "docs/requirements.txt": "sphinx-rtd-theme\nrecommonmark\n",
+            "doc/source/requirements-docs.txt": "furo\n",
+            "examples/deep/x/requirements.txt": "torch\n",
+        },
+    )
+    got = {(d.name, d.scope, d.source) for d in declared(tmp_path)}
+    assert got == {
+        ("numpy", "default", "requirements.txt"),
+        ("sphinx-rtd-theme", "dev", "docs/requirements.txt"),
+        ("recommonmark", "dev", "docs/requirements.txt"),
+        ("furo", "dev", "doc/source/requirements-docs.txt"),
+    }

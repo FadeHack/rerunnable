@@ -18,6 +18,7 @@ class Category(StrEnum):
     TESTS_NOT_FOUND = "tests_not_found"
     TESTS_FAIL_AS_IS = "tests_fail_as_is"
     TESTS_FLAKY = "tests_flaky"
+    DEPENDENCY_DRIFT = "dependency_drift"
     ENTRY_POINT_FAILS = "entry_point_fails"
     HARDCODED_ABSOLUTE_PATH = "hardcoded_absolute_path"
     RUNTIME_NETWORK_ACCESS = "runtime_network_access"
@@ -62,6 +63,7 @@ SEVERITY: dict[Category, Severity] = {
     C.TESTS_NOT_FOUND: S.HIGH,
     C.TESTS_FAIL_AS_IS: S.CRITICAL,
     C.TESTS_FLAKY: S.HIGH,
+    C.DEPENDENCY_DRIFT: S.CRITICAL,
     C.ENTRY_POINT_FAILS: S.CRITICAL,
     C.HARDCODED_ABSOLUTE_PATH: S.HIGH,
     C.RUNTIME_NETWORK_ACCESS: S.HIGH,

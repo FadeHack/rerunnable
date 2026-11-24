@@ -1,0 +1,633 @@
+{
+  "agent": {
+    "budget": null,
+    "cached": 0,
+    "invalid": 0,
+    "mode": "disabled",
+    "model": null,
+    "notes": [],
+    "prompts": [],
+    "reason": null,
+    "retries": 0,
+    "stop": null,
+    "truncated": 0,
+    "used": null
+  },
+  "baseline": {
+    "counts": {
+      "critical": 1,
+      "medium": 1
+    },
+    "excluded": [],
+    "verdict": "FAIL"
+  },
+  "checks": [
+    {
+      "check": "install",
+      "outcome": "passed"
+    },
+    {
+      "check": "tests",
+      "outcome": "failed"
+    },
+    {
+      "check": "dependencies",
+      "outcome": "warnings"
+    },
+    {
+      "check": "entry_points",
+      "outcome": "not_run"
+    },
+    {
+      "check": "determinism",
+      "outcome": "not_run"
+    }
+  ],
+  "checks_not_run": [
+    "determinism",
+    "entry_points"
+  ],
+  "checks_run": [
+    "dependencies",
+    "install",
+    "tests"
+  ],
+  "dependencies": [
+    {
+      "declared": [
+        "pyproject.toml: (any)"
+      ],
+      "name": "packaging",
+      "runtime": true,
+      "scopes": [
+        "default"
+      ],
+      "static": true,
+      "status": "ok"
+    },
+    {
+      "declared": [
+        "pyproject.toml [test]: (any)"
+      ],
+      "name": "pytest",
+      "runtime": true,
+      "scopes": [
+        "optional"
+      ],
+      "static": false,
+      "status": "ok"
+    },
+    {
+      "declared": [
+        "pyproject.toml [build-system]: >=61"
+      ],
+      "name": "setuptools",
+      "runtime": false,
+      "scopes": [
+        "dev"
+      ],
+      "static": false,
+      "status": "ok"
+    }
+  ],
+  "determinism": [],
+  "discovery": {
+    "found": {
+      "conda": [],
+      "lock": [],
+      "manifest": [
+        "pyproject.toml"
+      ],
+      "requirements": [],
+      "test_config": []
+    },
+    "generic": {
+      "ci": [],
+      "dockerfile": [],
+      "makefile": [],
+      "readme": [
+        "README.md"
+      ]
+    },
+    "missing": [
+      "lock file"
+    ]
+  },
+  "drift": {
+    "as_of": "2022-06-01",
+    "changed": [
+      {
+        "name": "attrs",
+        "then": "21.4.0"
+      },
+      {
+        "name": "iniconfig",
+        "then": "1.1.1"
+      },
+      {
+        "name": "packaging",
+        "then": "21.3"
+      },
+      {
+        "name": "pluggy",
+        "then": "1.0.0"
+      },
+      {
+        "name": "py",
+        "then": "1.11.0"
+      },
+      {
+        "name": "pyparsing",
+        "then": "3.0.9"
+      },
+      {
+        "name": "pytest",
+        "then": "7.1.2"
+      },
+      {
+        "name": "tomli",
+        "then": "2.0.1"
+      }
+    ],
+    "evidence": [
+      "e0037",
+      "e0038"
+    ],
+    "fixed": [
+      "tests/test_parse.py"
+    ],
+    "rerun": [
+      "tests/test_parse.py"
+    ],
+    "status": "fixed"
+  },
+  "evidence": [
+    {
+      "cmd": [
+        "docker",
+        "version"
+      ],
+      "exit_code": 0,
+      "id": "e0001",
+      "stage": "meta"
+    },
+    {
+      "cmd": [
+        "git",
+        "-c"
+      ],
+      "exit_code": 0,
+      "id": "e0002",
+      "stage": "intake"
+    },
+    {
+      "cmd": [
+        "git",
+        "-c"
+      ],
+      "exit_code": 0,
+      "id": "e0003",
+      "stage": "intake"
+    },
+    {
+      "cmd": [
+        "git",
+        "-c"
+      ],
+      "exit_code": 0,
+      "id": "e0004",
+      "stage": "intake"
+    },
+    {
+      "cmd": [
+        "git",
+        "-c"
+      ],
+      "exit_code": 0,
+      "id": "e0005",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0006",
+      "stage": "intake"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0007",
+      "stage": "discovery"
+    },
+    {
+      "cmd": [
+        "docker",
+        "build"
+      ],
+      "exit_code": 0,
+      "id": "e0008",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "image"
+      ],
+      "exit_code": 0,
+      "id": "e0009",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0010",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0011",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0012",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0013",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0014",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0015",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0016",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0017",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0018",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0019",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0020",
+      "stage": "deps"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0021",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0022",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0023",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0024",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 2,
+      "id": "e0025",
+      "stage": "test"
+    },
+    {
+      "cmd": [
+        "docker",
+        "build"
+      ],
+      "exit_code": 0,
+      "id": "e0026",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "image"
+      ],
+      "exit_code": 0,
+      "id": "e0027",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0028",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0029",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0030",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0031",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0032",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0033",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0034",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0035",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "rm"
+      ],
+      "exit_code": 0,
+      "id": "e0036",
+      "stage": "env"
+    },
+    {
+      "cmd": [],
+      "exit_code": null,
+      "id": "e0037",
+      "stage": "env"
+    },
+    {
+      "cmd": [
+        "docker",
+        "run"
+      ],
+      "exit_code": 0,
+      "id": "e0038",
+      "stage": "drift"
+    },
+    {
+      "cmd": [
+        "docker",
+        "ps"
+      ],
+      "exit_code": 0,
+      "id": "e0039",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0040",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0041",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "ps"
+      ],
+      "exit_code": 0,
+      "id": "e0042",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "volume"
+      ],
+      "exit_code": 0,
+      "id": "e0043",
+      "stage": "cleanup"
+    },
+    {
+      "cmd": [
+        "docker",
+        "network"
+      ],
+      "exit_code": 0,
+      "id": "e0044",
+      "stage": "cleanup"
+    }
+  ],
+  "execution": [],
+  "findings": [
+    {
+      "category": "dependency_drift",
+      "evidence": [
+        "e0021",
+        "e0037",
+        "e0038"
+      ],
+      "id": "f-595d63553e",
+      "severity": "critical",
+      "stage": "test",
+      "title": "1 failing test passes with packages from the commit date"
+    },
+    {
+      "category": "unpinned_or_loose_dependency",
+      "evidence": [
+        "e0007",
+        "e0020",
+        "e0021"
+      ],
+      "id": "f-cfe80e8413",
+      "severity": "medium",
+      "stage": "deps",
+      "title": "1 dependency is not pinned and there is no lock file"
+    }
+  ],
+  "inconclusive": [],
+  "packages": 9,
+  "repair": null,
+  "run": {
+    "adapter": "python",
+    "language_version": "3.10",
+    "languages": {
+      "Python": 2
+    },
+    "license": null,
+    "tree_sha256": "7cce4f63bdadc2fac72b1b2d84796b6bef8eb0633c7322ac2d178aae096e4ad7"
+  },
+  "summary": null,
+  "test_runs": {
+    "kinds": [
+      "suite",
+      "suite",
+      "rerun",
+      "rerun",
+      "rerun"
+    ],
+    "rows": [
+      {
+        "outcomes": [
+          "fail",
+          "fail",
+          "fail",
+          "fail",
+          "fail"
+        ],
+        "test": "tests/test_parse.py"
+      }
+    ],
+    "runs": [
+      "e0021",
+      "e0022",
+      "e0023",
+      "e0024",
+      "e0025"
+    ],
+    "total": 1
+  },
+  "tests": {
+    "errors": 1,
+    "failed": 0,
+    "failures": [
+      "tests/test_parse.py"
+    ],
+    "messages": {
+      "tests/test_parse.py": "collection failure\nImportError while importing test module '/work/tests/test_parse.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.10/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntests/test_parse.py:1: in <module>\n    from deps_drift import parse\n/env/lib/python3.10/site-packages/deps_drift/__init__.py:1: in <module>\n    from packaging.version import LegacyVersion\nE   ImportError: cannot import name 'LegacyVersion' from 'packaging.version' (/env/lib/python3.10/site-packages/packaging/version.py)"
+    },
+    "passed": 0,
+    "skipped": 0,
+    "total": 1
+  },
+  "verdict": "FAIL"
+}

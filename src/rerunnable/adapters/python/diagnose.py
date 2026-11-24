@@ -2,7 +2,7 @@
 
 import re
 
-from rerunnable.adapters.base import FindingDraft
+from rerunnable.adapters.base import FindingDraft, TestCause
 from rerunnable.findings import Category
 
 SYSTEM = [
@@ -141,3 +141,49 @@ def missing_files(log: str) -> list[str]:
                 out.append(m.group(1))
                 break
     return out
+
+
+MPI = re.compile(r"cannot load MPI library|libmpi\.so[\w.]*: cannot open shared object file")
+ENV_KEY = re.compile(r"KeyError: '([A-Z][A-Z0-9_]{2,})'")
+GENERATED = re.compile(r"No module named '([\w.]+\.(?:_version|version|_version_info))'")
+
+
+def last_line(message: str, rx: re.Pattern[str]) -> str:
+    return next((x.strip() for x in message.splitlines() if rx.search(x)), "")
+
+
+def test_cause(message: str) -> TestCause | None:
+    """Failures the sandbox explains, and two that point at an unstated install step."""
+    if NETWORK.search(message):
+        return TestCause(
+            category=Category.RUNTIME_NETWORK_ACCESS,
+            need="network access the sandbox blocks",
+            seen=last_line(message, NETWORK),
+            hint="Ship the data the tests download, or mark those tests as needing a network.",
+            withheld=True,
+        )
+    m = ENV_KEY.search(message)
+    if m and "environ" in message:
+        return TestCause(
+            category=Category.MISSING_DATA_OR_CREDENTIALS,
+            need=f"the environment variable {m.group(1)}",
+            seen=m.group(0),
+            hint="Document the variable and skip the tests that need it when it is not set.",
+            withheld=True,
+        )
+    if MPI.search(message):
+        return TestCause(
+            category=Category.SYSTEM_LIBRARY_MISSING,
+            need="a system library: MPI",
+            seen=last_line(message, MPI),
+            hint="Document the MPI package to install (for example libopenmpi-dev).",
+        )
+    m = GENERATED.search(message)
+    if m:
+        return TestCause(
+            category=Category.INSTALL_NEEDS_UNSTATED_STEPS,
+            need=f"a module the build generates ({m.group(1)})",
+            seen=m.group(0),
+            hint="Document an editable install, or commit a fallback for the version module.",
+        )
+    return None

@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from rerunnable.adapters.base import ENV, Detection, EnvPlan, Image, Step
 
 UV = (
@@ -62,14 +64,20 @@ def plan(det: Detection) -> EnvPlan:
         )
     ]
     steps += requirement_steps(det.found["requirements"])
+    targets = []
     if lay["installable"]:
-        target = "."
+        targets.append(".")
         if lay["test_extras"]:
-            target = f".[{','.join(lay['test_extras'])}]"
-        argv = ["uv", "pip", "install", target]
-        for g in lay["test_groups"]:
-            argv += ["--group", g]
-        steps.append(Step(name="install project", argv=argv))
+            targets[0] = f".[{','.join(lay['test_extras'])}]"
+    # Members go in one command so that they resolve against each other, not the index.
+    members = lay.get("members", [])
+    targets += [f"./{m}" for m in members]
+    groups = []
+    for g in lay["test_groups"]:
+        groups += ["--group", g]
+    if targets or groups:
+        name = "install workspace" if members and not lay["installable"] else "install project"
+        steps.append(Step(name=name, argv=["uv", "pip", "install", *targets, *groups]))
     if lay.get("tests"):
         steps.append(
             Step(
@@ -85,3 +93,10 @@ def plan(det: Detection) -> EnvPlan:
         steps=steps,
         snapshot=["uv", "pip", "freeze"],
     )
+
+
+def dated(det: Detection, when: datetime) -> EnvPlan:
+    """uv skips every release published after `when`, build requirements included."""
+    p = plan(det)
+    stamp = when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return p.model_copy(update={"env": {**p.env, "UV_EXCLUDE_NEWER": stamp}})

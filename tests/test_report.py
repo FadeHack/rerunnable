@@ -75,7 +75,7 @@ def test_write_is_deterministic(tmp_path: Path) -> None:
     first = (tmp_path / "report.json").read_bytes()
     write(load_report(tmp_path), tmp_path)
     assert (tmp_path / "report.json").read_bytes() == first
-    assert json.loads(first)["schema_version"] == "0.6"
+    assert json.loads(first)["schema_version"] == "0.7"
     assert [x["category"] for x in json.loads(first)["findings"]] == [
         "install_failed",
         "tests_not_found",
@@ -144,7 +144,7 @@ def test_build_stores_checks(tmp_path: Path) -> None:
     fs = [make(Category.INSTALL_FAILED, "t", "d", [e.id], stage="env")]
     r = build(meta(), fs, [], s.records, checks_run=["install"])
     assert outcome(r.checks, "install") == "failed"
-    assert r.schema_version == "0.6"
+    assert r.schema_version == "0.7"
 
 
 def test_baseline_mode_defaults(tmp_path: Path) -> None:

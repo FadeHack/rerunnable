@@ -171,7 +171,15 @@ def test_static_conflict_draft(tmp_path: Path) -> None:
 def test_hosts(tmp_path: Path) -> None:
     r = repo(tmp_path, deps='["lib @ git+https://github.com/o/lib.git@v1"]')
     (r / "requirements.txt").write_text("--extra-index-url https://download.pytorch.org/whl\n")
-    assert hosts(r) == ["download.pytorch.org", "files.pythonhosted.org", "github.com", "pypi.org"]
+    assert hosts(r) == [
+        "codeload.github.com",
+        "download.pytorch.org",
+        "files.pythonhosted.org",
+        "github.com",
+        "objects.githubusercontent.com",
+        "pypi.org",
+        "release-assets.githubusercontent.com",
+    ]
 
 
 def test_probe_plan_wraps_tests() -> None:
@@ -338,3 +346,62 @@ def test_wheel_checks() -> None:
     assert "--dry-run" in a and ":all:" in a
     assert a[a.index("--python-platform") + 1] == "x86_64-manylinux_2_28"
     assert PythonAdapter().wheel_checks("fine") == {}
+
+
+def test_examples_and_docs_are_not_default_path(tmp_path: Path) -> None:
+    got = by_module(
+        tmp_path,
+        [
+            imp("rich", path="examples/ex01.py"),
+            imp("pygments", path="docs/conf.py"),
+            imp("yaml", path="notebooks/run.py"),
+            imp("tomli_w", path="pkg/examples.py"),
+        ],
+    )
+    assert not got["rich"].default_path
+    assert not got["pygments"].default_path
+    assert not got["yaml"].default_path
+    assert got["tomli_w"].default_path
+
+
+def test_own_name_in_extras_is_not_a_dependency(tmp_path: Path) -> None:
+    extra = '[project.optional-dependencies]\nall = ["pkg[plot]"]\nplot = ["rich"]\n'
+    s = dep_sets(
+        det(),
+        repo(tmp_path, deps="[]", extra=extra),
+        scan_file(tmp_path, [imp("pkg")]),
+        None,
+        False,
+    )
+    assert "pkg" not in {d.name for d in s.declared}
+    assert s.uses[0].kind == "local"
+
+
+def test_developer_tools_count_as_tools(tmp_path: Path) -> None:
+    dists = [
+        {"name": n, "version": "1", "modules": [n.replace("-", "_")], "tool": False}
+        for n in ["black", "flake8", "sphinx-gallery", "twine", "rich"]
+    ]
+    s = dep_sets(det(), repo(tmp_path), scan_file(tmp_path, [], dists=dists), None, False)
+    tools = {d.name for d in s.installed if d.tool}
+    assert tools == {"black", "flake8", "sphinx-gallery", "twine"}
+
+
+def test_markers_that_exclude_the_audit_python_drop_the_entry(tmp_path: Path) -> None:
+    deps = (
+        '["rich==14.0.0", "importlib-resources>=5.1; python_version < \'3.9\'",'
+        " \"tomli; python_version < '3.11'\", \"numpy; python_version >= '3.10'\","
+        " \"pywin32; sys_platform == 'win32'\"]"
+    )
+    s = dep_sets(det(), repo(tmp_path, deps=deps), scan_file(tmp_path, []), None, False)
+    assert {d.name for d in s.declared} == {"rich", "numpy"}
+
+
+def test_hosts_follow_github_download_redirects(tmp_path: Path) -> None:
+    url = "https://github.com/o/models/releases/download/v1/m-1.0-py3-none-any.whl"
+    r = repo(tmp_path, deps=f'["m @ {url}"]')
+    got = hosts(r)
+    assert "github.com" in got
+    assert "release-assets.githubusercontent.com" in got
+    assert "objects.githubusercontent.com" in got
+    assert "codeload.github.com" in got

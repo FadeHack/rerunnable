@@ -183,3 +183,19 @@ def test_custom_tolerance(tmp_path: Path) -> None:
 def test_mask(text: str) -> None:
     assert mask(text) != text
     assert mask("result 42") == "result 42"
+
+
+def test_csv_same_rows_other_order(tmp_path: Path) -> None:
+    a = b"tok,n\nthe,5\nof,3\nan,3\n"
+    b = b"tok,n\nthe,5\nan,3\nof,3\n"
+    rule, status, detail = pair(tmp_path, "r.csv", a, b)
+    assert (rule, status) == ("csv", "reordered")
+    assert detail == "run 1 vs run 2: same rows in a different order"
+
+
+def test_csv_header_moved_is_not_reordered(tmp_path: Path) -> None:
+    assert pair(tmp_path, "r.csv", b"a\nb\n", b"b\na\n")[1] == "differs"
+
+
+def test_text_lines_other_order(tmp_path: Path) -> None:
+    assert pair(tmp_path, "r.txt", b"x 1\ny 2\n", b"y 2\nx 1\n")[:2] == ("text", "reordered")

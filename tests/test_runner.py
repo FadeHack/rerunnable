@@ -296,3 +296,59 @@ def test_file_in_repo_is_a_real_failure(tmp_path: Path) -> None:
     sb = Box(tmp_path, junit_msgs([NOFILE.format("data/irr.csv"), None]), code=1)
     r = run_tests(sb, A, DET, {}, disc(sb))
     assert cats(r) == [Category.TESTS_FAIL_AS_IS]
+
+
+NET = "urllib.error.URLError: &lt;urlopen error [Errno -3] Temporary failure in name resolution&gt;"
+KEY = (
+    "tests/test_client.py:9: in &lt;module&gt; username = os.environ[&quot;HINET_USERNAME&quot;]"
+    " E KeyError: &apos;HINET_USERNAME&apos;"
+)
+MPI = "RuntimeError: cannot load MPI library"
+VER = "E ModuleNotFoundError: No module named &apos;despasito._version&apos;"
+
+
+def test_network_failures_are_not_test_failures(tmp_path: Path) -> None:
+    sb = Box(tmp_path, junit_msgs([NET, NET, "AssertionError: 1 != 2", None]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    got = {f.category: f for f in r.outcome.findings}
+    assert set(got) == {Category.RUNTIME_NETWORK_ACCESS, Category.TESTS_FAIL_AS_IS}
+    assert "1 of 4" in got[Category.TESTS_FAIL_AS_IS].title
+    net = got[Category.RUNTIME_NETWORK_ACCESS]
+    assert net.title == "2 tests need network access the sandbox blocks"
+    assert "t::c0" in net.detail and "name resolution" in net.detail
+    assert [i.item for i in r.outcome.inconclusive] == ["tests"]
+    assert r.no_data == frozenset({"t::c0", "t::c1"})
+
+
+def test_credential_from_env_is_missing_credentials(tmp_path: Path) -> None:
+    sb = Box(tmp_path, junit_msgs([KEY, KEY]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    (f,) = r.outcome.findings
+    assert f.category == Category.MISSING_DATA_OR_CREDENTIALS
+    assert f.title == "2 tests need the environment variable HINET_USERNAME"
+    assert [i.item for i in r.outcome.inconclusive] == ["tests"]
+
+
+def test_missing_mpi_is_a_system_library(tmp_path: Path) -> None:
+    sb = Box(tmp_path, junit_msgs([MPI, MPI, None]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    (f,) = r.outcome.findings
+    assert f.category == Category.SYSTEM_LIBRARY_MISSING and f.severity == Severity.CRITICAL
+    assert f.title == "2 tests need a system library: MPI"
+    assert r.outcome.inconclusive == []
+
+
+def test_generated_version_file_is_an_unstated_step(tmp_path: Path) -> None:
+    sb = Box(tmp_path, junit_msgs([VER]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    (f,) = r.outcome.findings
+    assert f.category == Category.INSTALL_NEEDS_UNSTATED_STEPS
+    assert "despasito._version" in f.title
+    assert r.outcome.inconclusive == []
+
+
+def test_ordinary_key_error_is_a_test_failure(tmp_path: Path) -> None:
+    msg = "E KeyError: &apos;HINET_USERNAME&apos; raised from a dict lookup"
+    sb = Box(tmp_path, junit_msgs([msg, "E KeyError: &apos;value&apos;"]), code=1)
+    r = run_tests(sb, A, DET, {}, disc(sb))
+    assert cats(r) == [Category.TESTS_FAIL_AS_IS]

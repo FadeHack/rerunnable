@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from rerunnable.compare import BAD, DEFAULT, Tolerance, compare_runs
-from rerunnable.findings import Category, Finding, Outcome, make
+from rerunnable.findings import Category, Finding, Outcome, Severity, make
 from rerunnable.rows import DetRow, ExecRow
 
 STAGE = "determinism"
@@ -38,8 +38,11 @@ def determinism(
         det += mine
         out.checks.append(STAGE)
         bad = [x for x in mine if x.status in BAD]
+        moved = [x for x in mine if x.status == "reordered"]
         if bad:
-            out.findings.append(finding(r, bad, causes or []))
+            out.findings.append(finding(r, bad + moved, causes or []))
+        elif moved:
+            out.findings.append(reordered(r, moved))
     out.checks = sorted(set(out.checks))
     return out, det
 
@@ -62,4 +65,21 @@ def finding(r: ExecRow, bad: list[DetRow], causes: list[Finding]) -> Finding:
         ids,
         stage=STAGE,
         hint="Seed every random generator and avoid output that depends on time or order.",
+    )
+
+
+def reordered(r: ExecRow, moved: list[DetRow]) -> Finding:
+    """Same content, other order: usually ties sorted without a tie-breaker. A reader
+    comparing files line by line sees a change, but no value moved."""
+    listed = "\n".join(f"- {x.path}: {x.detail}" for x in moved[:MAX_LISTED])
+    if len(moved) > MAX_LISTED:
+        listed += f"\n- and {len(moved) - MAX_LISTED} more"
+    return make(
+        Category.NONDETERMINISTIC_OUTPUT,
+        f"Row order differs across runs: `{r.command}`",
+        f"Each run used a fresh container from the same environment.\n\n{listed}",
+        list(r.runs),
+        stage=STAGE,
+        severity=Severity.LOW,
+        hint="Sort output on a full key so that ties come out in a fixed order.",
     )

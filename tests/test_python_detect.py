@@ -209,3 +209,87 @@ def test_poetry_python_alternatives_ignored(tmp_path: Path) -> None:
     pp = '[tool.poetry.dependencies]\npython = "~3.8 || ^3.10"\n'
     d = A.detect(write(tmp_path, {"pyproject.toml": pp, "x.py": ""}))
     assert d is not None and "python version constraint" in d.missing
+
+
+WORKSPACE = """
+[dependency-groups]
+test = ["pytest>=8"]
+[tool.uv]
+package = false
+[tool.uv.workspace]
+members = ["packages/*"]
+exclude = ["packages/old"]
+"""
+
+
+def test_workspace_members(tmp_path: Path) -> None:
+    write(
+        tmp_path,
+        {
+            "pyproject.toml": WORKSPACE,
+            "packages/a/pyproject.toml": "[project]\nname = 'a'\n",
+            "packages/b/pyproject.toml": "[project]\nname = 'b'\n",
+            "packages/old/pyproject.toml": "[project]\nname = 'old'\n",
+            "packages/notes/README.md": "",
+            "packages/a/tests/test_a.py": "def test_x(): pass",
+        },
+    )
+    d = A.detect(tmp_path)
+    assert d is not None
+    assert d.layout["installable"] is False
+    assert d.layout["members"] == ["packages/a", "packages/b"]
+    assert d.layout["test_groups"] == ["test"]
+
+
+def test_unittest_style_names(tmp_path: Path) -> None:
+    write(tmp_path, {"setup.py": "", "tests/testCamera.py": "import unittest"})
+    d = A.detect(tmp_path)
+    assert d is not None and d.layout["unittest_names"] is True
+
+
+def test_unittest_style_names_left_to_own_config(tmp_path: Path) -> None:
+    files = {
+        "setup.py": "",
+        "tests/testCamera.py": "",
+        "setup.cfg": "[tool:pytest]\npython_files = test*.py\n",
+    }
+    write(tmp_path, files)
+    d = A.detect(tmp_path)
+    assert d is not None and d.layout["unittest_names"] is False
+    write(tmp_path, {"setup.cfg": "", "tests/test_a.py": ""})
+    d = A.detect(tmp_path)
+    assert d is not None and d.layout["unittest_names"] is False
+
+
+@pytest.mark.parametrize(
+    ("text", "spec"),
+    [
+        ("- [Python](https://www.python.org/) (>= 3.5)\n", ">=3.5"),
+        ("Requires Python 3.9+ and numpy.\n", ">=3.9"),
+        ("Works with python 3.11 or newer.\n", ">=3.11"),
+        (
+            "[![Python](https://img.shields.io/badge/python-3.5%20%7C%203.6%20%7C%203.10-blue)]\n",
+            ">=3.5,<3.11",
+        ),
+        ("![py](https://img.shields.io/badge/python-3.8%2B-blue)\n", ">=3.8"),
+        ("Written in Python. Tested on Ubuntu 22.04.\n", None),
+    ],
+)
+def test_python_from_readme(tmp_path: Path, text: str, spec: str | None) -> None:
+    write(tmp_path, {"setup.py": "", "README.md": "# x\n" + text})
+    d = A.detect(tmp_path)
+    assert d is not None
+    assert d.layout["requires_python"] is None
+    assert d.layout["readme_python"] == spec
+
+
+def test_readme_python_picks_the_version_and_is_info(tmp_path: Path) -> None:
+    badge = "https://img.shields.io/badge/python-3.5%20%7C%203.10-blue"
+    write(tmp_path, {"setup.py": "", "README.rst": f".. image:: {badge}\n"})
+    d = A.detect(tmp_path)
+    assert d is not None
+    assert d.language_version == "3.10"
+    [f] = A.findings(d)
+    assert f.category == Category.PYTHON_VERSION_UNSPECIFIED_OR_INCOMPATIBLE
+    assert f.severity == Severity.INFO
+    assert f.title == "Python version stated only in the README"

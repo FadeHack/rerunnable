@@ -82,11 +82,21 @@ def scalar(a: str, b: str, tol: Tolerance) -> Status:
     return "equal_after_masking" if mask(a) == mask(b) else "differs"
 
 
+REORDERED = "same rows in a different order"
+
+
 def compare_csv(a: Path, b: Path, delim: str, tol: Tolerance) -> tuple[Status, str]:
     ra = list(csv.reader(io.StringIO(a.read_text()), delimiter=delim))
     rb = list(csv.reader(io.StringIO(b.read_text()), delimiter=delim))
     if len(ra) != len(rb):
         return "differs", f"{len(ra)} rows vs {len(rb)} rows"
+    status, detail = rows_in_order(ra, rb, tol)
+    if status == "differs" and ra[:1] == rb[:1] and sorted(ra[1:]) == sorted(rb[1:]):
+        return "reordered", REORDERED
+    return status, detail
+
+
+def rows_in_order(ra: list[list[str]], rb: list[list[str]], tol: Tolerance) -> tuple[Status, str]:
     status: Status = "identical"
     for i, (x, y) in enumerate(zip(ra, rb, strict=True), start=1):
         if len(x) != len(y):
@@ -213,6 +223,8 @@ def compare_text(a: str, b: str) -> tuple[Status, str]:
     la, lb = mask(a).splitlines(), mask(b).splitlines()
     if la == lb:
         return "equal_after_masking", ""
+    if sorted(la) == sorted(lb):
+        return "reordered", "same lines in a different order"
     for i, (x, y) in enumerate(zip(la, lb, strict=False), start=1):
         if x != y:
             return "differs", f"line {i}: {x!r} vs {y!r}"
@@ -260,6 +272,7 @@ def one(name: str, dirs: list[Path], outs: list[dict[str, Output]], tol: Toleran
     first = outs[0][name]
     rule = "hash"
     status: Status = "identical"
+    detail = ""
     for i in range(1, len(outs)):
         o = outs[i][name]
         if o.sha256 == first.sha256:
@@ -274,9 +287,11 @@ def one(name: str, dirs: list[Path], outs: list[dict[str, Output]], tol: Toleran
         r, s, d = same_file(dirs[0] / FILES / name, dirs[i] / FILES / name, name, tol)
         if s in BAD:
             return ArtifactRow(path=name, rule=r, status=s, detail=f"run 1 vs run {i + 1}: {d}")
+        if s == "reordered" and not detail:
+            detail = f"run 1 vs run {i + 1}: {d}"
         rule = r
         status = worst(status, s)
-    return ArtifactRow(path=name, rule=rule, status=status)
+    return ArtifactRow(path=name, rule=rule, status=status, detail=detail)
 
 
 def compare_runs(dirs: list[Path], tol: Tolerance = DEFAULT) -> list[ArtifactRow]:

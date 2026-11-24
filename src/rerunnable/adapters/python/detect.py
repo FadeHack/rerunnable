@@ -65,6 +65,47 @@ def poetry_spec(s: str) -> str | None:
     return ",".join(out) or None
 
 
+READMES = ["README.md", "README.rst", "README.txt", "README"]
+AT_LEAST = [
+    re.compile(r"python[^\n]{0,40}?(?:>=|≥|>)\s*(3\.\d+)", re.I),
+    re.compile(r"python\s*(3\.\d+)\s*(?:\+|or (?:newer|later|higher|above))", re.I),
+]
+BADGE = re.compile(r"shields\.io/badge/python-([0-9.%A-Fa-f| +-]+?)-", re.I)
+
+
+def readme_python(root: Path) -> str | None:
+    """A Python version the README states in words or in a shields.io badge."""
+    text = ""
+    for n in READMES:
+        if (root / n).is_file():
+            text = (root / n).read_text(errors="replace")
+            break
+    lows: list[tuple[int, int]] = []
+    high = None
+    for rx in AT_LEAST:
+        for v in rx.findall(text):
+            lows.append(ver2(v))
+    for raw in BADGE.findall(text):
+        vs = [ver2(v) for v in re.findall(r"3\.\d+", raw.replace("%2B", "+"))]
+        if not vs:
+            continue
+        lows.append(min(vs))
+        if "+" not in raw and "%2B" not in raw.upper() and len(vs) > 1:
+            high = max(vs) if high is None else max(high, max(vs))
+    if not lows:
+        return None
+    lo = min(lows)
+    spec = f">={lo[0]}.{lo[1]}"
+    if high and high > lo:
+        spec += f",<{high[0]}.{high[1] + 1}"
+    return spec
+
+
+def ver2(v: str) -> tuple[int, int]:
+    a, b = v.split(".")[:2]
+    return int(a), int(b)
+
+
 def read_pyproject(p: Path) -> tuple[dict[str, Any], str | None]:
     try:
         return tomllib.loads(p.read_text()), None
@@ -112,6 +153,20 @@ def is_test_file(p: Path, root: Path) -> bool:
     return any(x in TEST_NAMES for x in parts) and p.name != "__init__.py"
 
 
+def unittest_names(root: Path, all_files: list[Path]) -> bool:
+    """Test files named like testCamera.py, no test_*.py, and no python_files setting."""
+    names = [p.name for p in all_files if is_test_file(p, root)]
+    if any(n.startswith("test_") or n.endswith("_test.py") for n in names):
+        return False
+    if not any(re.match(r"test[A-Z0-9]\w*\.py$", n) for n in names):
+        return False
+    for c in ["pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml"]:
+        p = root / c
+        if p.is_file() and "python_files" in p.read_text(errors="replace"):
+            return False
+    return True
+
+
 def requirement_files(root: Path, all_files: list[Path]) -> list[str]:
     out = []
     for p in all_files:
@@ -120,6 +175,35 @@ def requirement_files(root: Path, all_files: list[Path]) -> list[str]:
         in_dir = len(rel.parts) == 2 and rel.parts[0] == "requirements"
         if (at_top or in_dir) and p.suffix in {".txt", ".in"}:
             out.append(rel.as_posix())
+    return sorted(out)
+
+
+def docs_requirement_files(root: Path, all_files: list[Path]) -> list[str]:
+    """Requirement files for building the docs, kept apart since they say nothing about
+    installing the project."""
+    out = []
+    for p in all_files:
+        rel = p.relative_to(root)
+        if rel.parts[0] not in {"docs", "doc"} or not 2 <= len(rel.parts) <= 3:
+            continue
+        if p.name.startswith("requirements") and p.suffix in {".txt", ".in"}:
+            out.append(rel.as_posix())
+    return sorted(out)
+
+
+def members(root: Path, pp: dict[str, Any]) -> list[str]:
+    """uv workspace members that have their own pyproject.toml, relative to the root."""
+    ws = pp.get("tool", {}).get("uv", {}).get("workspace", {})
+    skip = set()
+    for pat in ws.get("exclude", []):
+        skip |= {p.resolve() for p in root.glob(pat)}
+    out = set()
+    for pat in ws.get("members", []):
+        for p in root.glob(pat):
+            if p.resolve() in skip or not (p / "pyproject.toml").is_file():
+                continue
+            if root.resolve() in p.resolve().parents:
+                out.add(p.relative_to(root).as_posix())
     return sorted(out)
 
 
@@ -147,7 +231,8 @@ def detect(root: Path, as_of: date | None = None) -> Detection | None:
         spec = setup_cfg_requires(root / "setup.cfg")
     if not spec and present("setup.py"):
         spec = setup_py_requires(root / "setup.py")
-    ver, ok = pick_version(spec, as_of)
+    readme = None if spec else readme_python(root)
+    ver, ok = pick_version(spec or readme, as_of)
 
     extras = sorted(project.get("optional-dependencies", {}))
     groups = sorted(pp.get("dependency-groups", {}))
@@ -178,6 +263,7 @@ def detect(root: Path, as_of: date | None = None) -> Detection | None:
         missing=missing,
         layout={
             "requires_python": spec,
+            "readme_python": readme,
             "python_as_of": as_of.isoformat() if as_of else None,
             "version_ok": ok,
             "installable": installable,
@@ -185,6 +271,8 @@ def detect(root: Path, as_of: date | None = None) -> Detection | None:
             "test_extras": [e for e in extras if e in {"test", "tests", "testing", "dev"}],
             "test_groups": [g for g in groups if g in {"test", "tests", "testing", "dev"}],
             "tests": tests,
+            "members": members(root, pp),
+            "unittest_names": unittest_names(root, all_files),
             "scripts": sorted(project.get("scripts", {})),
             "pyproject_error": pp_err,
         },

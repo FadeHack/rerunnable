@@ -82,3 +82,14 @@ def test_rerun_nothing_to_rerun() -> None:
     assert tests.rerun(det(True), []) is None
     assert tests.rerun(det(True), ["tests.test_b::test_err"]) is None
     assert tests.rerun(det(True), [f"t.py::test_{i}" for i in range(tests.MAX_RERUN + 1)]) is None
+
+
+def test_unittest_style_names_get_a_pattern() -> None:
+    d = det(True)
+    d.layout["unittest_names"] = True
+    p = tests.plan(d)
+    assert p is not None
+    assert "python_files=test_*.py *_test.py test[A-Z0-9]*.py" in p.argv
+    r = tests.rerun(d, ["tests/testCamera.py::T::test_x"])
+    assert r is not None and "python_files=test_*.py *_test.py test[A-Z0-9]*.py" in r.argv
+    assert not any("python_files" in x for x in tests.plan(det(True)).argv)  # type: ignore[union-attr]

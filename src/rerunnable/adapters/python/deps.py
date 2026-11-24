@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from packaging.markers import InvalidMarker, Marker, UndefinedComparison
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
 
@@ -31,8 +32,55 @@ ALIASES = {
     "sklearn": "scikit-learn",
     "yaml": "pyyaml",
 }
+# Hosts a download is redirected to, so allowing the declared host alone is not enough.
+REDIRECTS = {
+    "github.com": [
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+    ],
+}
 INDEX_FLAGS = ("--index-url", "-i", "--extra-index-url", "--find-links", "-f")
 BUILD_SCRIPTS = {"setup.py"}
+# Top-level folders whose code a user of the package does not run.
+SIDE_DIRS = {
+    "benchmark",
+    "benchmarks",
+    "doc",
+    "docs",
+    "example",
+    "examples",
+    "notebooks",
+    "tutorial",
+    "tutorials",
+}
+# Developer tools: formatters, linters, packaging and docs builders. Never imported by
+# the code they serve, so never reported unused.
+DEV_TOOLS = {
+    "autodocsumm",
+    "black",
+    "build",
+    "bump2version",
+    "bumpversion",
+    "check-manifest",
+    "coverage",
+    "flake8",
+    "isort",
+    "mypy",
+    "nox",
+    "numpydoc",
+    "pip",
+    "pre-commit",
+    "pylint",
+    "pyright",
+    "ruff",
+    "setuptools",
+    "setuptools-scm",
+    "tox",
+    "twine",
+    "wheel",
+}
+DEV_PREFIXES = ("sphinx", "mkdocs", "pytest", "flake8-", "types-")
 
 
 def ver(s: str) -> tuple[int, ...]:
@@ -44,6 +92,14 @@ def load(p: Path) -> dict[str, Any]:
         raise ValueError(f"{p.name} is larger than {MAX_BYTES} bytes")
     data: dict[str, Any] = json.loads(p.read_text())
     return data
+
+
+def side(path: str) -> bool:
+    return path in BUILD_SCRIPTS or path.split("/", 1)[0] in SIDE_DIRS
+
+
+def dev_tool(name: str) -> bool:
+    return name in DEV_TOOLS or name.startswith(DEV_PREFIXES)
 
 
 def guess_dist(module: str) -> str:
@@ -90,10 +146,7 @@ def uses(scan: dict[str, Any], runtime: set[str], names: set[str]) -> list[Use]:
                     "runtime": m in runtime,
                     "guarded": all(x["guarded"] for x in xs),
                     "default_path": any(
-                        not x["guarded"]
-                        and x["top"]
-                        and not x["test"]
-                        and x["path"] not in BUILD_SCRIPTS
+                        not x["guarded"] and x["top"] and not x["test"] and not side(x["path"])
                         for x in xs
                     ),
                     "test_only": all(x["test"] for x in xs),
@@ -165,10 +218,29 @@ def version_drafts(det: Detection, versions: dict[str, str | None]) -> list[Find
     ]
 
 
+def applies(d: Declared, python: str) -> bool:
+    """False when the marker rules the entry out in the sandbox (Linux, this Python)."""
+    if not d.marker:
+        return True
+    env = {
+        "python_version": python,
+        "python_full_version": f"{python}.0",
+        "sys_platform": "linux",
+        "platform_system": "Linux",
+        "os_name": "posix",
+        "implementation_name": "cpython",
+        "platform_python_implementation": "CPython",
+    }
+    try:
+        return Marker(d.marker).evaluate(env)
+    except (InvalidMarker, UndefinedComparison):
+        return True
+
+
 def dep_sets(
     det: Detection, repo: Path, scan_path: Path, trace: Path | None, harness: bool
 ) -> DepSets:
-    ds = declared(repo)
+    ds = [d for d in declared(repo) if applies(d, det.language_version)]
     names = {d.name for d in ds}
     if harness and RUNNER not in names:
         why = "installed by the tool to run tests"
@@ -186,7 +258,7 @@ def dep_sets(
             Dist(
                 name=d["name"],
                 version=d["version"],
-                tool=d["tool"],
+                tool=d["tool"] or dev_tool(d["name"]),
                 requires=d.get("requires", []),
             )
             for d in dists
@@ -209,4 +281,6 @@ def hosts(repo: Path) -> list[str]:
                 m = re.match(rf"{re.escape(flag)}[ =]+(\S+)", line)
                 if m:
                     out.add(urlparse(m.group(1)).hostname or "")
+    for h in list(out):
+        out.update(REDIRECTS.get(h, []))
     return sorted(h for h in out if h)

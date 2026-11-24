@@ -37,6 +37,11 @@ categories = ["unused_declared_dependency"]
 verdict = "FAIL"
 categories = ["tests_fail_as_is", "unpinned_or_loose_dependency"]
 
+[deps-drift]
+verdict = "FAIL"
+categories = ["dependency_drift", "unpinned_or_loose_dependency"]
+committed = "2022-06-01T12:00:00+00:00"
+
 [deps-conflict]
 verdict = "PASS_WITH_WARNINGS"
 categories = ["conflicting_dependency_constraints"]

@@ -188,6 +188,7 @@
         "tests_not_found",
         "tests_fail_as_is",
         "tests_flaky",
+        "dependency_drift",
         "entry_point_fails",
         "hardcoded_absolute_path",
         "runtime_network_access",
@@ -359,6 +360,7 @@
             "identical",
             "within_tolerance",
             "equal_after_masking",
+            "reordered",
             "differs",
             "only_in_one_run"
           ],
@@ -373,6 +375,65 @@
         "status"
       ],
       "title": "DetRow",
+      "type": "object"
+    },
+    "DriftRow": {
+      "additionalProperties": false,
+      "description": "The failing tests rerun with packages from before the commit date.",
+      "properties": {
+        "as_of": {
+          "title": "As Of",
+          "type": "string"
+        },
+        "changed": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/VersionChange"
+          },
+          "title": "Changed",
+          "type": "array"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "fixed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Fixed",
+          "type": "array"
+        },
+        "rerun": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rerun",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "fixed",
+            "partial",
+            "still_fails",
+            "install_failed",
+            "no_results"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of",
+        "status",
+        "rerun"
+      ],
+      "title": "DriftRow",
       "type": "object"
     },
     "Environment": {
@@ -1275,6 +1336,44 @@
       ],
       "title": "Verdict",
       "type": "string"
+    },
+    "VersionChange": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "now": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Now"
+        },
+        "then": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Then"
+        }
+      },
+      "required": [
+        "name",
+        "now",
+        "then"
+      ],
+      "title": "VersionChange",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -1364,6 +1463,17 @@
       "default": null,
       "title": "Discovery"
     },
+    "drift": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DriftRow"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "environment": {
       "anyOf": [
         {
@@ -1434,7 +1544,7 @@
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.6",
+      "default": "0.7",
       "title": "Schema Version",
       "type": "string"
     },

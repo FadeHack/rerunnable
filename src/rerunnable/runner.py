@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from rerunnable.adapters.base import Adapter, Detection, TestSummary
+from rerunnable.adapters.base import Adapter, Detection, TestCause, TestSummary
 from rerunnable.envbuild import diagnosed, limit_finding, tail
 from rerunnable.evidence import Evidence
 from rerunnable.execute import MISSING_DATA, absent
-from rerunnable.findings import Category, Inconclusive, Outcome, make
+from rerunnable.findings import Category, Finding, Inconclusive, Outcome, make
 from rerunnable.rows import TestRow, TestRuns
 from rerunnable.sandbox import Sandbox, killed, timed_out
 
@@ -114,8 +114,19 @@ def run_tests(
             )
         )
         out.inconclusive.append(Inconclusive(item="tests", reason=MISSING_DATA, evidence=[e.id]))
-    rest = [t for t in s.failures if t not in data]
-    bad = s.failed + s.errors - len(data)
+    causes = {}
+    for t in s.failures:
+        c = adapter.test_cause(s.messages.get(t, "")) if t not in data else None
+        if c:
+            causes[t] = c
+    out.findings += routed(causes, e.id)
+    withheld = [c.need for c in causes.values() if c.withheld]
+    if withheld and not data:
+        why = "needs " + " and ".join(sorted(set(withheld)))
+        out.inconclusive.append(Inconclusive(item="tests", reason=why, evidence=[e.id]))
+    aside = set(data) | set(causes)
+    rest = [t for t in s.failures if t not in aside]
+    bad = s.failed + s.errors - len(aside)
     if bad > 0:
         out.findings.append(
             make(
@@ -127,8 +138,35 @@ def run_tests(
                 stage=STAGE,
             )
         )
-        out.findings += diagnosed(sb, e, adapter.diagnose, STAGE)
-    return TestResult(out, s, e.id, frozenset(data))
+        known = {f.category for f in out.findings}
+        more = diagnosed(sb, e, adapter.diagnose, STAGE)
+        out.findings += [f for f in more if f.category not in known]
+    return TestResult(out, s, e.id, frozenset(aside))
+
+
+def routed(causes: dict[str, TestCause], eid: str) -> list[Finding]:
+    """One finding per cause, listing the tests it explains."""
+    by: dict[tuple[str, str], list[str]] = {}
+    first: dict[tuple[str, str], TestCause] = {}
+    for t, c in causes.items():
+        k = (str(c.category), c.need)
+        by.setdefault(k, []).append(t)
+        first.setdefault(k, c)
+    out = []
+    for k, tests in by.items():
+        c = first[k]
+        n = len(tests)
+        out.append(
+            make(
+                c.category,
+                f"{n} test{'s' if n > 1 else ''} need{'' if n > 1 else 's'} {c.need}",
+                f"The log shows: {c.seen}\n\nTests:\n\n{listing(sorted(tests))}",
+                [eid],
+                stage=STAGE,
+                hint=c.hint,
+            )
+        )
+    return out
 
 
 def needs_data(sb: Sandbox, adapter: Adapter, s: TestSummary) -> dict[str, list[str]]:

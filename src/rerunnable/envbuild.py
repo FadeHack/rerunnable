@@ -90,6 +90,7 @@ def build(
     diagnose: Diagnose | None = None,
     gaps: Gaps | None = None,
     checks: Checks | None = None,
+    snapshot: str = SNAPSHOT,
 ) -> EnvResult:
     out = Outcome()
     img, ids = sb.ensure_image(plan.image)
@@ -100,7 +101,7 @@ def build(
         return EnvResult(False, out)
     sb.create_volume()
     if hosts is None:
-        return install(sb, plan, img, out, diagnose, gaps, checks)
+        return install(sb, plan, img, out, diagnose, gaps, checks, snapshot)
     ok, ids = sb.start_network(hosts)
     if not ok:
         sb.stop_network()
@@ -108,7 +109,7 @@ def build(
         out.inconclusive.append(Inconclusive(item="environment", reason=why, evidence=ids))
         return EnvResult(False, out)
     try:
-        return install(sb, plan, img, out, diagnose, gaps, checks)
+        return install(sb, plan, img, out, diagnose, gaps, checks, snapshot)
     finally:
         e, reqs = sb.stop_network()
         out.findings += network_findings(e, reqs)
@@ -137,6 +138,7 @@ def install(
     diagnose: Diagnose | None,
     gaps: Gaps | None = None,
     checks: Checks | None = None,
+    snapshot: str = SNAPSHOT,
 ) -> EnvResult:
     harness: list[str] = []
     for step in plan.steps:
@@ -199,13 +201,13 @@ def install(
     env = None
     if snap.exit_code == 0 and snap.stdout:
         text = (sb.store.root / snap.stdout.path).read_text()
-        dest = sb.store.root / SNAPSHOT
+        dest = sb.store.root / snapshot
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(text)
         env = Environment(
             image=img,
             env_id=sb.volume,
             packages=len([x for x in text.splitlines() if x.strip()]),
-            snapshot=SNAPSHOT,
+            snapshot=snapshot,
         )
     return EnvResult(True, out, env, harness=bool(harness))

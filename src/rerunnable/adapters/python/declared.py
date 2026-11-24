@@ -7,12 +7,19 @@ from pathlib import Path
 from typing import Any
 
 from packaging.requirements import InvalidRequirement, Requirement
-from packaging.specifiers import SpecifierSet
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 from rerunnable.adapters.base import Declared, FindingDraft, Pin, Scope
-from rerunnable.adapters.python.detect import read_pyproject, requirement_files, walk
+from rerunnable.adapters.python.detect import (
+    docs_requirement_files,
+    members,
+    poetry_spec,
+    read_pyproject,
+    requirement_files,
+    walk,
+)
 from rerunnable.findings import Category, Severity
 
 DEV_WORDS = ("dev", "test", "doc", "lint", "type", "ci")
@@ -47,13 +54,13 @@ def entry(text: str, source: str, scope: Scope, group: str | None = None) -> Dec
         group=group,
         pin="exact" if r.url else pin(spec),
         url=r.url,
+        marker=str(r.marker) if r.marker else None,
     )
 
 
-def from_pyproject(root: Path) -> list[Declared]:
-    pp, _ = read_pyproject(root / "pyproject.toml")
+def from_pyproject(root: Path, src: str = "pyproject.toml") -> list[Declared]:
+    pp, _ = read_pyproject(root / src)
     project = pp.get("project", {})
-    src = "pyproject.toml"
     out = [entry(x, src, "default") for x in project.get("dependencies", [])]
     for g, items in project.get("optional-dependencies", {}).items():
         out += [entry(x, src, "optional", g) for x in items]
@@ -61,7 +68,60 @@ def from_pyproject(root: Path) -> list[Declared]:
         out += [entry(x, src, "dev", g) for x in items if isinstance(x, str)]
     for x in pp.get("build-system", {}).get("requires", []):
         out.append(entry(x, src, "dev", BUILD))
+    out += from_poetry(pp.get("tool", {}).get("poetry", {}), src)
     return [d for d in out if d]
+
+
+def from_poetry(poetry: dict[str, Any], src: str) -> list[Declared | None]:
+    """Poetry's own tables: dependencies, extras, groups and the older dev-dependencies."""
+    extra: dict[str, str] = {}
+    for g, names in poetry.get("extras", {}).items():
+        for n in names:
+            extra.setdefault(canonicalize_name(n), g)
+    tables: list[tuple[dict[str, Any], Scope, str | None]] = [
+        (poetry.get("dependencies", {}), "default", None),
+        (poetry.get("dev-dependencies", {}), "dev", "dev"),
+    ]
+    for g, t in poetry.get("group", {}).items():
+        tables.append((t.get("dependencies", {}), "dev", g))
+    out = []
+    for deps, scope, group in tables:
+        for name, v in deps.items():
+            if name.lower() == "python":
+                continue
+            out.append(poetry_entry(name, v, src, scope, group, extra))
+    return out
+
+
+def poetry_entry(
+    name: str, v: Any, src: str, scope: Scope, group: str | None, extra: dict[str, str]
+) -> Declared | None:
+    if isinstance(v, list):
+        v = v[0] if v else ""
+    if isinstance(v, str):
+        v = {"version": v}
+    if not isinstance(v, dict):
+        return None
+    url = v.get("git") or v.get("url") or v.get("path")
+    spec = ""
+    if isinstance(v.get("version"), str):
+        spec = poetry_spec(v["version"]) or ""
+    try:
+        spec = str(SpecifierSet(spec))
+    except InvalidSpecifier:
+        spec = ""
+    key = canonicalize_name(name)
+    if v.get("optional") and scope == "default":
+        scope, group = "optional", extra.get(key)
+    return Declared(
+        name=key,
+        spec=spec,
+        source=src,
+        scope=scope,
+        group=group,
+        pin="exact" if url else pin(spec),
+        url=url if isinstance(url, str) else None,
+    )
 
 
 def logical_lines(text: str) -> list[str]:
@@ -148,18 +208,40 @@ def from_setup_py(root: Path) -> list[Declared]:
     return [d for d in out if d]
 
 
+def own_name(root: Path) -> str | None:
+    pp: dict[str, Any] = {}
+    if (root / "pyproject.toml").is_file():
+        pp, _ = read_pyproject(root / "pyproject.toml")
+    name = pp.get("project", {}).get("name") or pp.get("tool", {}).get("poetry", {}).get("name")
+    if not name and (root / "setup.cfg").is_file():
+        cp = configparser.ConfigParser(interpolation=None)
+        try:
+            cp.read_string((root / "setup.cfg").read_text())
+            name = cp.get("metadata", "name", fallback=None)
+        except (configparser.Error, UnicodeDecodeError):
+            pass
+    return canonicalize_name(name) if isinstance(name, str) and name else None
+
+
 def declared(root: Path) -> list[Declared]:
+    """Everything declared, without the project's references to itself (an "all" extra
+    that lists the project's other extras)."""
     out: list[Declared] = []
     if (root / "pyproject.toml").is_file():
         out += from_pyproject(root)
+        pp, _ = read_pyproject(root / "pyproject.toml")
+        for m in members(root, pp):
+            out += from_pyproject(root, f"{m}/pyproject.toml")
     if (root / "setup.cfg").is_file():
         out += from_setup_cfg(root)
     if (root / "setup.py").is_file():
         out += from_setup_py(root)
     seen: set[str] = set()
-    for rel in requirement_files(root, walk(root)):
+    files = walk(root)
+    for rel in requirement_files(root, files) + docs_requirement_files(root, files):
         out += from_requirements(root, rel, seen)
-    return out
+    me = own_name(root)
+    return [d for d in out if d.name != me]
 
 
 def bounds(s: SpecifierSet) -> tuple[list[Version], Bound | None, Bound | None] | None:

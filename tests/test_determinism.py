@@ -80,3 +80,23 @@ def test_skips_single_and_failed(tmp_path: Path) -> None:
 def test_no_outputs_still_counts(tmp_path: Path) -> None:
     out, rows = determinism([row(["e1", "e2"])], tmp_path)
     assert out.checks == ["determinism"] and rows == []
+
+
+def test_reordered_only_is_low(tmp_path: Path) -> None:
+    art(tmp_path, "e1", {"r.csv": b"t,n\na,1\nb,1\n"})
+    art(tmp_path, "e2", {"r.csv": b"t,n\nb,1\na,1\n"})
+    out, rows = determinism([row(["e1", "e2"])], tmp_path)
+    (f,) = out.findings
+    assert f.category == Category.NONDETERMINISTIC_OUTPUT and f.severity == Severity.LOW
+    assert f.title == "Row order differs across runs: `python fit.py`"
+    assert "r.csv" in f.detail
+    assert rows[0].status == "reordered"
+
+
+def test_reordered_and_differs_is_critical(tmp_path: Path) -> None:
+    art(tmp_path, "e1", {"r.csv": b"t,n\na,1\nb,1\n", "s.csv": b"v\n0.1\n"})
+    art(tmp_path, "e2", {"r.csv": b"t,n\nb,1\na,1\n", "s.csv": b"v\n0.7\n"})
+    out, _ = determinism([row(["e1", "e2"])], tmp_path)
+    (f,) = out.findings
+    assert f.severity == Severity.CRITICAL
+    assert "s.csv" in f.detail and "r.csv" in f.detail

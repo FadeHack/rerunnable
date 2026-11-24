@@ -157,3 +157,27 @@ def test_installs(argv: list[str]) -> None:
 )
 def test_does_not_install(argv: list[str]) -> None:
     assert not A.installs(argv)
+
+
+def cand(text: str, line: int, file: str = "README.md") -> Candidate:
+    return Candidate(text=text, file=file, line=line)
+
+
+def test_script_the_docs_download_first_is_skipped(tmp_path: Path) -> None:
+    (tmp_path / "here.py").write_text("")
+    cands = [
+        cand("wget https://example.org/raw/examples/fmin_bfgs.py", 63),
+        cand("curl -o fit.py https://example.org/x/other.py", 64),
+        cand("python fmin_bfgs.py", 65),
+        cand("python fit.py --fast", 66),
+        cand("python here.py", 67),
+        cand("python gone.py", 68),
+        cand("python fmin_bfgs.py", 3, file="docs/usage.md"),
+    ]
+    eps = A.entry_points(det(), tmp_path, cands)
+    got = [(e.action, e.reason) for e in eps[2:]]
+    assert got[0] == ("skip", "runs fmin_bfgs.py, which the docs download first")
+    assert got[1] == ("skip", "runs fit.py, which the docs download first")
+    assert got[2] == ("run", None)
+    assert got[3] == ("run", None)
+    assert got[4] == ("run", None)

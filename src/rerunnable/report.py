@@ -9,9 +9,9 @@ from rerunnable.adapters.base import TestSummary
 from rerunnable.deps import DepRow
 from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Category, Finding, Inconclusive, Severity, Verdict, verdict
-from rerunnable.rows import DetRow, ExecRow, TestRuns
+from rerunnable.rows import DetRow, DriftRow, ExecRow, TestRuns
 
-SCHEMA_VERSION = "0.6"
+SCHEMA_VERSION = "0.7"
 FILE = "report.json"
 CHECKS = ["dependencies", "determinism", "entry_points", "install", "tests"]
 # Pipeline order, and the stage whose findings decide each check.
@@ -211,6 +211,7 @@ class Report(BaseModel):
     dependencies: list[DepRow] | None = None
     execution: list[ExecRow] | None = None
     determinism: list[DetRow] | None = None
+    drift: DriftRow | None = None
     agent: Agent = Agent()
     repair: RepairResult | None = None
     summary: SummaryText | None = None
@@ -232,6 +233,7 @@ def build(
     dependencies: list[DepRow] | None = None,
     execution: list[ExecRow] | None = None,
     determinism: list[DetRow] | None = None,
+    drift: DriftRow | None = None,
     agent: Agent | None = None,
     repair: RepairResult | None = None,
     summary: SummaryText | None = None,
@@ -275,6 +277,7 @@ def build(
         dependencies=dependencies,
         execution=execution,
         determinism=determinism,
+        drift=drift,
         agent=agent or Agent(),
         repair=repair,
         summary=summary,

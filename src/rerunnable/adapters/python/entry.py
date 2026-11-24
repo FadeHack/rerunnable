@@ -1,5 +1,7 @@
 import re
 import shlex
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 from rerunnable.adapters.base import Candidate, Detection, EntryPoint
 
@@ -106,6 +108,55 @@ def classify(c: Candidate, det: Detection) -> EntryPoint:
     if head in SETUP:
         return skip("setup step, not an entry point")
     return skip("not a Python entry point")
+
+
+def fetched(text: str) -> str | None:
+    """The file name a wget or curl line saves to, if it saves one."""
+    try:
+        toks = shlex.split(text, comments=True)
+    except ValueError:
+        return None
+    if not toks or toks[0] not in {"wget", "curl"}:
+        return None
+    named = {"wget": ("-O", "--output-document"), "curl": ("-o", "--output")}[toks[0]]
+    url = None
+    for i, t in enumerate(toks[1:], 1):
+        if t in named and i + 1 < len(toks):
+            return PurePosixPath(toks[i + 1]).name
+        if t.startswith(named[-1] + "="):
+            return PurePosixPath(t.split("=", 1)[1]).name
+        if "://" in t:
+            url = t
+    if url is None or (toks[0] == "curl" and "-O" not in toks):
+        return None
+    return PurePosixPath(urlparse(url).path).name or None
+
+
+def script(argv: list[str]) -> str | None:
+    for a in argv[1:]:
+        if a == "-m" or a == "-c":
+            return None
+        if not a.startswith("-"):
+            return a if a.endswith(".py") else None
+    return None
+
+
+def entry_points(det: Detection, repo: Path, cands: list[Candidate]) -> list[EntryPoint]:
+    """Each candidate classified. A run of a script the repo lacks is skipped when an
+    earlier line of the same doc downloads it: the docs expect a file the repo never had."""
+    out = []
+    got: dict[str, set[str]] = {}
+    for c in cands:
+        name = fetched(c.text)
+        if name:
+            got.setdefault(c.file, set()).add(name)
+        e = classify(c, det)
+        f = script(e.argv) if e.action == "run" and PYTHON.match(e.argv[0]) else None
+        if f and not (repo / f).exists() and PurePosixPath(f).name in got.get(c.file, set()):
+            why = f"runs {f}, which the docs download first"
+            e = EntryPoint(argv=[], source=c.file, line=c.line, action="skip", reason=why)
+        out.append(e)
+    return out
 
 
 def installs(argv: list[str]) -> bool:

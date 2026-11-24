@@ -66,6 +66,7 @@ EXEC = {"ok": "Ran", "failed": "Failed", "inconclusive": "Inconclusive", "skippe
 OUTPUT = {
     "identical": "Identical",
     "within_tolerance": "Within tolerance",
+    "reordered": "Same rows, other order",
     "equal_after_masking": "Equal after masking",
     "differs": "Differs",
     "only_in_one_run": "Only in one run",
@@ -354,6 +355,29 @@ def tests_line(r: Report) -> str | None:
     )
 
 
+DRIFT = {
+    "fixed": "all of them pass",
+    "partial": "some of them pass",
+    "still_fails": "none of them pass",
+    "install_failed": "the install with those packages failed",
+    "no_results": "the rerun gave no results",
+}
+
+
+def drift_lines(r: Report) -> list[str]:
+    d = r.drift
+    if d is None:
+        return []
+    out = [
+        f"Failing tests rerun with packages released before {d.as_of}: "
+        f"{plural(len(d.rerun), 'test')}, {DRIFT[d.status]} ({len(d.fixed)} passed)."
+    ]
+    if d.changed:
+        moved = [f"{c.name} {c.now or '-'} now, {c.then or '-'} then" for c in d.changed[:15]]
+        out.append("Versions that differ: " + "; ".join(moved) + ".")
+    return out
+
+
 def run_labels(g: TestRuns) -> list[str]:
     out, suite, rerun = [], 0, 0
     for k in g.kinds:
@@ -496,6 +520,7 @@ def to_markdown(r: Report) -> str:
         ]
         out.append(md_table(["Test", *run_labels(g)], rows))
         out.append(others(g))
+    out += drift_lines(r)
 
     out.append("## Dependencies")
     if r.dependencies is None:
@@ -817,6 +842,7 @@ def sec_tests(r: Report) -> str:
     out = f"<p>{h(line)}</p>" if line else empty("No test results were recorded.")
     if r.test_runs and r.test_runs.rows:
         out += grid(r.test_runs)
+    out += "".join(f"<p>{h(x)}</p>" for x in drift_lines(r))
     return out
 
 

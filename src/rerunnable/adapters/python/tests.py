@@ -20,17 +20,25 @@ BASE = [
 ]
 
 
+# pytest's default names miss unittest's habit of testCamera.py.
+NAMES = ["-o", "python_files=test_*.py *_test.py test[A-Z0-9]*.py"]
+
+
+def base(det: Detection) -> list[str]:
+    return BASE + NAMES if det.layout.get("unittest_names") else BASE
+
+
 def plan(det: Detection) -> TestPlan | None:
     if not det.layout["tests"]:
         return None
-    return TestPlan(argv=BASE, result=RESULT)
+    return TestPlan(argv=base(det), result=RESULT)
 
 
 def rerun(det: Detection, failed: list[str]) -> TestPlan | None:
     ids = [x for x in failed if ".py::" in x or x.endswith(".py")]
     if not ids or len(failed) > MAX_RERUN:
         return None
-    return TestPlan(argv=[*BASE, *ids], result=RESULT)
+    return TestPlan(argv=[*base(det), *ids], result=RESULT)
 
 
 def node_id(case: ET.Element) -> str:

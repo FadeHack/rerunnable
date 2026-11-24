@@ -4,7 +4,7 @@ Adapters see the repo and return plain data: files found, images, argv lists,
 and test summaries. The core runs everything and owns all verdict logic.
 """
 
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -89,6 +89,20 @@ class FindingDraft(Model):
     replaces: Category | None = None
 
 
+class TestCause(Model):
+    """Why one test failed, when the cause has its own category. `need` completes
+    "N tests need ...". `withheld` means the sandbox kept it from the test (network,
+    secrets), so the test's own result is unknown."""
+
+    __test__ = False
+
+    category: Category
+    need: str
+    seen: str
+    hint: str
+    withheld: bool = False
+
+
 class ProbePlan(Model):
     """Scripts mounted read-only at PROBE, the scan command, and the traced test command.
 
@@ -115,6 +129,7 @@ class Declared(Model):
     group: str | None = None
     pin: Pin
     url: str | None = None
+    marker: str | None = None
 
 
 class Use(Model):
@@ -201,6 +216,11 @@ class Adapter(Protocol):
 
     def env_plan(self, det: Detection) -> EnvPlan: ...
 
+    def dated_plan(self, det: Detection, when: datetime) -> EnvPlan | None:
+        """The same environment with packages limited to releases before `when`, or None
+        when the package manager cannot do that."""
+        ...
+
     def test_plan(self, det: Detection) -> TestPlan | None: ...
 
     def parse_tests(self, result: Path) -> TestSummary: ...
@@ -226,6 +246,10 @@ class Adapter(Protocol):
     def installs(self, argv: list[str]) -> bool: ...
 
     def missing_files(self, log: str) -> list[str]: ...
+
+    def test_cause(self, message: str) -> TestCause | None:
+        """The cause of one failing test, when it belongs to a category of its own."""
+        ...
 
     def platform_gaps(self, log: str) -> list[str]:
         """Packages an install log says have no build for the container's platform."""

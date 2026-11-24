@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from rerunnable import __version__, commands
+from rerunnable import __version__, commands, drift
 from rerunnable import deps as dep_rules
 from rerunnable.adapters.base import Adapter, Detection, ProbePlan
 from rerunnable.agent.loop import Budget
@@ -231,6 +231,20 @@ def check_tree(
         on("test", "running tests")
         tr = run_tests(sb, ad, det, plan.env, d.evidence, argv=probe.trace)
         tout, grid = repeat_tests(sb, ad, det, plan.env, tr, opts.runs)
+        failing = drift.failing_always(tr, grid)
+        if when and failing and not repaired and tr.eid and sb.left() > drift.MIN_LEFT:
+            on("drift", "reinstalling with packages from the commit date")
+            dated = Sandbox(store, f"{run_id}-dated", path, opts.limits)
+            dated.deadline = deadline
+            dated.probe = sb.probe
+            try:
+                dr = drift.check(dated, ad, det, hosts, when, failing, [tr.eid])
+            finally:
+                dated.cleanup()
+            total = tr.summary.total if tr.summary else len(failing)
+            tout = drift.apply(tout, dr, total)
+            extra["drift"] = dr.row
+            on("drift", f"{len(dr.row.fixed)} of {len(failing)} failing tests pass")
         out.extend(tout)
         extra["tests"] = tr.summary
         extra["test_runs"] = grid

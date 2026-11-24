@@ -6,12 +6,18 @@ from pydantic import BaseModel, ConfigDict
 
 Origin = Literal["heuristic", "llm"]
 Status = Literal[
-    "identical", "within_tolerance", "equal_after_masking", "differs", "only_in_one_run"
+    "identical",
+    "within_tolerance",
+    "equal_after_masking",
+    "reordered",
+    "differs",
+    "only_in_one_run",
 ]
 ORDER: list[Status] = [
     "identical",
     "within_tolerance",
     "equal_after_masking",
+    "reordered",
     "differs",
     "only_in_one_run",
 ]
@@ -60,3 +66,24 @@ class TestRuns(BaseModel):
     runs: list[str]
     kinds: list[Literal["suite", "rerun"]]
     rows: list[TestRow] = []
+
+
+class VersionChange(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    now: str | None
+    then: str | None
+
+
+class DriftRow(BaseModel):
+    """The failing tests rerun with packages from before the commit date."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    as_of: str
+    status: Literal["fixed", "partial", "still_fails", "install_failed", "no_results"]
+    rerun: list[str]
+    fixed: list[str] = []
+    changed: list[VersionChange] = []
+    evidence: list[str] = []

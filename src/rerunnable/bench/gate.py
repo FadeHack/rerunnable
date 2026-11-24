@@ -15,6 +15,7 @@ MIN_RECALL = 0.9
 class Expect:
     verdict: Verdict
     categories: list[Category]
+    committed: str | None = None
 
     @property
     def control(self) -> bool:
@@ -81,7 +82,8 @@ def load_expected(path: Path) -> dict[str, Expect]:
     out = {}
     for name, d in data.items():
         try:
-            out[name] = Expect(Verdict(d["verdict"]), [Category(c) for c in d["categories"]])
+            cats = [Category(c) for c in d["categories"]]
+            out[name] = Expect(Verdict(d["verdict"]), cats, d.get("committed"))
         except (KeyError, ValueError) as e:
             raise ValueError(f"{path}: bad entry {name!r}: {e}") from e
     return out
