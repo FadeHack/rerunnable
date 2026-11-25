@@ -89,9 +89,9 @@
     "model": "deepseek-v4-1-flash-1017",
     "reasoning": null,
     "usage": {
-      "prompt_tokens": 600,
+      "prompt_tokens": 622,
       "completion_tokens": 64,
-      "total_tokens": 664
+      "total_tokens": 686
     },
     "reasoning_tokens": 1,
     "attempts": 1,

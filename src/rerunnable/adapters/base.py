@@ -115,6 +115,8 @@ class ProbePlan(Model):
     trace: list[str] | None = None
     trace_result: str | None = None
     noise: list[str] = []
+    # Reads table files the host cannot (parquet); takes an input dir and an output path.
+    tables: list[str] | None = None
 
 
 Scope = Literal["default", "optional", "dev"]

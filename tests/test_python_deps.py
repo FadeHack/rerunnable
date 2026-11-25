@@ -188,7 +188,7 @@ def test_probe_plan_wraps_tests() -> None:
 
     p = a.probe_plan(det(), TestPlan(argv=["python", "-m", "pytest", "-q"], result="junit.xml"))
     assert p.trace == ["python", "/probe/trace.py", "/out/trace.json", "-m", "pytest", "-q"]
-    assert set(p.files) == {"scan.py", "trace.py"}
+    assert set(p.files) == {"scan.py", "trace.py", "tables.py"}
     assert a.probe_plan(det(), None).trace is None
     assert "**/__pycache__/**" in p.noise
 

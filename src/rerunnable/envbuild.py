@@ -109,10 +109,29 @@ def build(
         out.inconclusive.append(Inconclusive(item="environment", reason=why, evidence=ids))
         return EnvResult(False, out)
     try:
-        return install(sb, plan, img, out, diagnose, gaps, checks, snapshot)
+        res = install(sb, plan, img, out, diagnose, gaps, checks, snapshot)
     finally:
         e, reqs = sb.stop_network()
         out.findings += network_findings(e, reqs)
+    return unreachable(res, e, reqs)
+
+
+def unreachable(res: EnvResult, e: Evidence, reqs: list[dict[str, object]]) -> EnvResult:
+    """A failed install while the proxy could not reach the index says nothing about the repo.
+
+    The errors themselves are in the proxy log.
+    """
+    hosts = sorted({str(r["host"]) for r in reqs if r.get("allowed") and r.get("error")})
+    out = res.outcome
+    failed = [f for f in out.findings if f.category == Category.INSTALL_FAILED]
+    if res.ok or not hosts or not failed:
+        return res
+    step = set(failed[0].evidence)
+    out.findings = [f for f in out.findings if not step & set(f.evidence)]
+    out.checks = [c for c in out.checks if c != "install"]
+    why = "the package index could not be reached: " + ", ".join(hosts)
+    out.inconclusive.append(Inconclusive(item="install", reason=why, evidence=[*step, e.id]))
+    return res
 
 
 def platform_gap(

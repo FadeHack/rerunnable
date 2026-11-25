@@ -87,13 +87,13 @@
     "text": "{\"steps\":[{\"kind\":\"install\",\"argv\":[\"pip\",\"install\",\".[test]\"],\"file\":\"README.md\",\"line\":6,\"confidence\":\"high\"},{\"kind\":\"run\",\"argv\":[\"python\",\"analyze.py\"],\"file\":\"README.md\",\"line\":7,\"confidence\":\"high\"}]}",
     "finish": "stop",
     "model": "deepseek-v4-1-flash-1017",
-    "reasoning": null,
+    "reasoning": "We need answer JSON only. Need parse commands. README lines: 6 pip install .[test] -> install, argv [\"pip\",\"install\",\".[test]\"], file README.md line 6 high (code block). line 7 python analyze.py -> run, argv [\"python\",\"analyze.py\"], line7 high. Need no extra.",
     "usage": {
-      "prompt_tokens": 606,
-      "completion_tokens": 65,
-      "total_tokens": 671
+      "prompt_tokens": 628,
+      "completion_tokens": 137,
+      "total_tokens": 765
     },
-    "reasoning_tokens": 1,
+    "reasoning_tokens": 73,
     "attempts": 1,
     "rejected": false
   }

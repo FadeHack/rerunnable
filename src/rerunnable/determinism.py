@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rerunnable.compare import BAD, DEFAULT, Tolerance, compare_runs
+from rerunnable.compare import BAD, DEFAULT, Tables, Tolerance, compare_runs
 from rerunnable.findings import Category, Finding, Outcome, Severity, make
 from rerunnable.rows import DetRow, ExecRow
 
@@ -13,6 +13,7 @@ def determinism(
     root: Path,
     tol: Tolerance = DEFAULT,
     causes: list[Finding] | None = None,
+    tables: Tables | None = None,
 ) -> tuple[Outcome, list[DetRow]]:
     """Compares repeated runs of each command that succeeded. `causes` explain differences."""
     out = Outcome()
@@ -33,7 +34,7 @@ def determinism(
                 )
             )
         dirs = [root / "artifacts" / eid for eid in r.runs]
-        for a in compare_runs(dirs, tol):
+        for a in compare_runs(dirs, tol, tables):
             mine.append(DetRow(command=r.command, **a.model_dump()))
         det += mine
         out.checks.append(STAGE)

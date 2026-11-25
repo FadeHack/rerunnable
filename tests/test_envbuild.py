@@ -102,6 +102,28 @@ def test_proxy_blocks_are_findings(tmp_path: Path) -> None:
     assert "example.com" in f.detail and "pypi.org" not in f.detail
 
 
+def test_unreachable_index_is_inconclusive(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {"install .": (2, "error: Failed to download `a==1`")})
+    sb.requests = [
+        {"host": "pypi.org", "allowed": True},
+        {"host": "files.pythonhosted.org", "allowed": True, "error": "timed out"},
+    ]
+    r = build(sb, PLAN, hosts=["pypi.org", "files.pythonhosted.org"])
+    assert not r.ok
+    assert cats(r) == []
+    assert "install" not in r.outcome.checks
+    [i] = r.outcome.inconclusive
+    assert i.item == "install"
+    assert i.reason == "the package index could not be reached: files.pythonhosted.org"
+
+
+def test_index_error_after_a_good_install_changes_nothing(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path, {"freeze": (0, "a==1\n")})
+    sb.requests = [{"host": "pypi.org", "allowed": True, "error": "timed out"}]
+    r = build(sb, PLAN, hosts=["pypi.org"])
+    assert r.ok and cats(r) == [] and r.outcome.inconclusive == []
+
+
 def test_proxy_start_failure_is_inconclusive(tmp_path: Path) -> None:
     sb = FakeSandbox(tmp_path, {})
     sb.net_ok = False

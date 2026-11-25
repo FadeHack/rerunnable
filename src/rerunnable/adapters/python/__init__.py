@@ -98,7 +98,7 @@ class PythonAdapter:
         return deps.hosts(repo)
 
     def probe_plan(self, det: Detection, test: TestPlan | None) -> ProbePlan:
-        files = {n: (PROBES / n).read_text() for n in ["scan.py", "trace.py"]}
+        files = {n: (PROBES / n).read_text() for n in ["scan.py", "trace.py", "tables.py"]}
         trace = None
         if test and test.argv[:2] == ["python", "-m"]:
             trace = ["python", f"{PROBE}/trace.py", f"{OUT}/trace.json", *test.argv[1:]]
@@ -109,6 +109,7 @@ class PythonAdapter:
             trace=trace,
             trace_result="trace.json" if trace else None,
             noise=NOISE,
+            tables=["python", "-I", f"{PROBE}/tables.py"],
         )
 
     def dep_sets(

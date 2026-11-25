@@ -11,13 +11,16 @@ import json
 import os
 import sys
 import time
+from collections.abc import Awaitable, Callable
 from typing import TextIO
 from urllib.parse import urlsplit
 
 DENIED = b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 BAD_GATEWAY = b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 OK = b"HTTP/1.1 200 Connection established\r\n\r\n"
+Conn = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 TIMEOUT = 30
+TRIES = 3
 MAX_HEAD = 16 * 1024
 
 
@@ -44,15 +47,41 @@ async def pipe(r: asyncio.StreamReader, w: asyncio.StreamWriter) -> None:
 
 
 class Proxy:
-    def __init__(self, log: TextIO, allow: list[str], ports: set[int] | None = None) -> None:
+    def __init__(
+        self,
+        log: TextIO,
+        allow: list[str],
+        ports: set[int] | None = None,
+        delay: float = 1.0,
+        connect: Callable[[str, int], Awaitable[Conn]] | None = None,
+    ) -> None:
         self.log = log
         self.allow = {h.lower() for h in allow}
         self.ports = ports or {443}
+        self.delay = delay
+        self.connect = connect or asyncio.open_connection
 
-    def note(self, method: str, host: str, port: int, allowed: bool) -> None:
+    def note(self, method: str, host: str, port: int, allowed: bool, error: str = "") -> None:
         rec = {"t": round(time.time(), 3), "method": method, "host": host, "port": port}
-        self.log.write(json.dumps({**rec, "allowed": allowed}) + "\n")
+        rec["allowed"] = allowed
+        if error:
+            rec["error"] = error
+        self.log.write(json.dumps(rec) + "\n")
         self.log.flush()
+
+    async def upstream(self, host: str, port: int) -> Conn | str:
+        """A short outage upstream should not fail an install, so connects are retried."""
+        error = ""
+        for i in range(TRIES):
+            if i:
+                await asyncio.sleep(self.delay * i)
+            try:
+                return await asyncio.wait_for(self.connect(host, port), TIMEOUT)
+            except TimeoutError:
+                error = "timed out"
+            except OSError as e:
+                error = str(e) or type(e).__name__
+        return error
 
     async def handle(self, r: asyncio.StreamReader, w: asyncio.StreamWriter) -> None:
         try:
@@ -67,19 +96,21 @@ class Proxy:
         method = parts[0].upper()
         host, port = target(method, parts[1])
         ok = method == "CONNECT" and port in self.ports and host in self.allow
-        self.note(method, host, port, ok)
         if not ok:
+            self.note(method, host, port, False)
             w.write(DENIED)
             await w.drain()
             w.close()
             return
-        try:
-            ur, uw = await asyncio.wait_for(asyncio.open_connection(host, port), TIMEOUT)
-        except (TimeoutError, OSError):
+        up = await self.upstream(host, port)
+        if isinstance(up, str):
+            self.note(method, host, port, True, up)
             w.write(BAD_GATEWAY)
             await w.drain()
             w.close()
             return
+        self.note(method, host, port, True)
+        ur, uw = up
         w.write(OK)
         await w.drain()
         await asyncio.gather(pipe(r, uw), pipe(ur, w))

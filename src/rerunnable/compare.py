@@ -231,9 +231,29 @@ def compare_text(a: str, b: str) -> tuple[Status, str]:
     return "differs", f"{len(la)} lines vs {len(lb)} lines"
 
 
-def same_file(a: Path, b: Path, name: str, tol: Tolerance) -> tuple[str, Status, str]:
+Tables = dict[str, dict[str, Any]]
+
+
+def compare_table(x: dict[str, Any] | None, y: dict[str, Any] | None) -> tuple[Status, str] | None:
+    """Row digests made in the sandbox (see the adapter's tables probe), when both exist."""
+    if not x or not y or "error" in x or "error" in y:
+        return None
+    if x["ordered"] == y["ordered"]:
+        return "equal_after_masking", ""
+    if x["sorted"] == y["sorted"]:
+        return "reordered", REORDERED
+    return "differs", f"{x['rows']} rows vs {y['rows']} rows, values differ"
+
+
+def same_file(
+    a: Path, b: Path, name: str, tol: Tolerance, tables: Tables | None = None
+) -> tuple[str, Status, str]:
     """Compares two copies of one output. Returns (rule, status, detail)."""
     ext = Path(name).suffix.lower()
+    if ext == ".parquet" and tables:
+        r = compare_table(tables.get(str(a)), tables.get(str(b)))
+        if r is not None:
+            return ("parquet", *r)
     try:
         if ext in {".csv", ".tsv"}:
             return ("csv", *compare_csv(a, b, "\t" if ext == ".tsv" else ",", tol))
@@ -259,7 +279,13 @@ def same_file(a: Path, b: Path, name: str, tol: Tolerance) -> tuple[str, Status,
     return "hash", "differs", "contents differ"
 
 
-def one(name: str, dirs: list[Path], outs: list[dict[str, Output]], tol: Tolerance) -> ArtifactRow:
+def one(
+    name: str,
+    dirs: list[Path],
+    outs: list[dict[str, Output]],
+    tol: Tolerance,
+    tables: Tables | None = None,
+) -> ArtifactRow:
     present = [i for i, o in enumerate(outs) if name in o]
     if len(present) < len(outs):
         runs = ", ".join(str(i + 1) for i in present)
@@ -284,7 +310,7 @@ def one(name: str, dirs: list[Path], outs: list[dict[str, Output]], tol: Toleran
                 status="differs",
                 detail="contents differ (too large, not copied)",
             )
-        r, s, d = same_file(dirs[0] / FILES / name, dirs[i] / FILES / name, name, tol)
+        r, s, d = same_file(dirs[0] / FILES / name, dirs[i] / FILES / name, name, tol, tables)
         if s in BAD:
             return ArtifactRow(path=name, rule=r, status=s, detail=f"run 1 vs run {i + 1}: {d}")
         if s == "reordered" and not detail:
@@ -294,8 +320,11 @@ def one(name: str, dirs: list[Path], outs: list[dict[str, Output]], tol: Toleran
     return ArtifactRow(path=name, rule=rule, status=status, detail=detail)
 
 
-def compare_runs(dirs: list[Path], tol: Tolerance = DEFAULT) -> list[ArtifactRow]:
-    """One row per output path across the artifact dirs of repeated runs."""
+def compare_runs(
+    dirs: list[Path], tol: Tolerance = DEFAULT, tables: Tables | None = None
+) -> list[ArtifactRow]:
+    """One row per output path across the artifact dirs of repeated runs. `tables` maps a
+    copied file's path to its row digest."""
     outs = [{o.path: o for o in read_outputs(d)} for d in dirs]
     names = sorted(set().union(*outs)) if outs else []
-    return [one(n, dirs, outs, tol) for n in names]
+    return [one(n, dirs, outs, tol, tables) for n in names]

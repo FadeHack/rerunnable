@@ -84,14 +84,14 @@
     }
   ],
   "reply": {
-    "text": "{\"steps\": [{\"kind\": \"install\", \"argv\": [\"pip\", \"install\", \".[test]\"], \"file\": \"README.md\", \"line\": 7, \"confidence\": \"high\"}, {\"kind\": \"run\", \"argv\": [\"python\", \"analyze.py\"], \"file\": \"README.md\", \"line\": 8, \"confidence\": \"high\"}]}",
+    "text": "{\"steps\":[{\"kind\":\"install\",\"argv\":[\"pip\",\"install\",\".[test]\"],\"file\":\"README.md\",\"line\":7,\"confidence\":\"high\"},{\"kind\":\"run\",\"argv\":[\"python\",\"analyze.py\"],\"file\":\"README.md\",\"line\":8,\"confidence\":\"high\"}]}",
     "finish": "stop",
     "model": "deepseek-v4-1-flash-1017",
     "reasoning": null,
     "usage": {
-      "prompt_tokens": 625,
-      "completion_tokens": 83,
-      "total_tokens": 708
+      "prompt_tokens": 647,
+      "completion_tokens": 65,
+      "total_tokens": 712
     },
     "reasoning_tokens": 1,
     "attempts": 1,

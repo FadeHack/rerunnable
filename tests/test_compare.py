@@ -3,6 +3,7 @@ import json
 import struct
 import zlib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -199,3 +200,36 @@ def test_csv_header_moved_is_not_reordered(tmp_path: Path) -> None:
 
 def test_text_lines_other_order(tmp_path: Path) -> None:
     assert pair(tmp_path, "r.txt", b"x 1\ny 2\n", b"y 2\nx 1\n")[:2] == ("text", "reordered")
+
+
+Digest = dict[str, Any] | None
+
+
+def parquet_pair(tmp_path: Path, a: Digest, b: Digest) -> tuple[str, str, str]:
+    d1 = run_dir(tmp_path / "1", {"t.parquet": b"\0A"})
+    d2 = run_dir(tmp_path / "2", {"t.parquet": b"\0B"})
+    tables = {}
+    if a:
+        tables[str(d1 / FILES / "t.parquet")] = a
+    if b:
+        tables[str(d2 / FILES / "t.parquet")] = b
+    (row,) = compare_runs([d1, d2], tables=tables)
+    return row.rule, row.status, row.detail
+
+
+def test_parquet_same_rows_bytes_differ(tmp_path: Path) -> None:
+    x = {"rows": 2, "ordered": "o", "sorted": "s"}
+    assert parquet_pair(tmp_path, x, x)[:2] == ("parquet", "equal_after_masking")
+
+
+def test_parquet_values_differ(tmp_path: Path) -> None:
+    a = {"rows": 2, "ordered": "o", "sorted": "s"}
+    rule, status, detail = parquet_pair(tmp_path, a, {"rows": 3, "ordered": "p", "sorted": "t"})
+    assert (rule, status) == ("parquet", "differs")
+    assert "2 rows vs 3 rows" in detail
+
+
+def test_parquet_without_digest_is_a_hash(tmp_path: Path) -> None:
+    assert parquet_pair(tmp_path, None, None)[:2] == ("hash", "differs")
+    bad = {"error": "ImportError: no reader"}
+    assert parquet_pair(tmp_path, bad, bad)[:2] == ("hash", "differs")

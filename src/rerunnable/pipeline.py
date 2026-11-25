@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from rerunnable import __version__, commands, drift
+from rerunnable import __version__, commands, drift, tables
 from rerunnable import deps as dep_rules
 from rerunnable.adapters.base import Adapter, Detection, ProbePlan
 from rerunnable.agent.loop import Budget
@@ -279,7 +279,8 @@ def check_tree(
         on("exec", f"{ran} of {len(ex.rows)} commands run")
 
         causes = [f for f in out.findings if f.category == Category.UNSEEDED_RANDOMNESS]
-        dout, drows = determinism(ex.rows, store.root, causes=causes)
+        tabs = tables.digests(sb, probe, plan.env, ex.rows)
+        dout, drows = determinism(ex.rows, store.root, causes=causes, tables=tabs)
         out.extend(dout)
         extra["determinism"] = drows
         bad = sum(1 for r in drows if r.status in {"differs", "only_in_one_run"})
