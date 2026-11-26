@@ -187,3 +187,27 @@ def test_absolute_path_is_not_missing_data(tmp_path: Path) -> None:
     r = go(sb, repo(tmp_path, "python fit.py"))
     assert [f.category for f in r.outcome.findings] == [Category.ENTRY_POINT_FAILS]
     assert r.rows[0].status == "failed"
+
+
+GENERATED = "ModuleNotFoundError: No module named 'despasito._version'"
+ENV = "os.environ['API_TOKEN']\nKeyError: 'API_TOKEN'"
+
+
+def test_generated_module_is_an_install_step(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {"python -m despasito -i input.json": (1, GENERATED)})
+    r = go(sb, repo(tmp_path, "python -m despasito -i input.json"))
+    (f,) = r.outcome.findings
+    assert f.category == Category.INSTALL_NEEDS_UNSTATED_STEPS
+    assert "despasito._version" in f.title and "README.md line 2" in f.detail
+    assert f.evidence == r.rows[0].runs
+    assert r.rows[0].status == "failed"
+    assert r.outcome.inconclusive == []
+
+
+def test_credential_from_the_environment_is_inconclusive(tmp_path: Path) -> None:
+    sb = FakeSandbox(tmp_path / "run", {"python fetch.py": (1, ENV)})
+    r = go(sb, repo(tmp_path, "python fetch.py"))
+    assert [f.category for f in r.outcome.findings] == [Category.MISSING_DATA_OR_CREDENTIALS]
+    assert r.rows[0].status == "inconclusive"
+    (i,) = r.outcome.inconclusive
+    assert i.reason == "needs the environment variable API_TOKEN"

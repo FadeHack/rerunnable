@@ -162,6 +162,26 @@ def run_one(
                 Inconclusive(item=f"command `{text}`", reason=MISSING_DATA, evidence=[e.id])
             )
             return row("inconclusive")
+        c = adapter.test_cause(log)
+        if c:
+            out.findings.append(
+                make(
+                    c.category,
+                    f"`{text}` needs {c.need}",
+                    f"From {base['source']} line {base['line']}. Exit code {e.exit_code}. "
+                    f"The log shows: {c.seen}",
+                    [e.id],
+                    stage=STAGE,
+                    hint=c.hint,
+                )
+            )
+            if not c.withheld:
+                return row("failed")
+            why = f"needs {c.need}"
+            out.inconclusive.append(
+                Inconclusive(item=f"command `{text}`", reason=why, evidence=[e.id])
+            )
+            return row("inconclusive")
         drafts = adapter.diagnose(log)
         for d in drafts:
             out.findings.append(
