@@ -330,10 +330,10 @@
       "evidence": [
         "e0019"
       ],
-      "id": "f-58d1384854",
+      "id": "f-b1a92e33f1",
       "severity": "high",
       "stage": "exec",
-      "title": "Tries to reach the network"
+      "title": "`python fetch.py` needs network access the sandbox blocks"
     }
   ],
   "inconclusive": [
@@ -342,7 +342,7 @@
         "e0019"
       ],
       "item": "command `python fetch.py`",
-      "reason": "needs network access, which the sandbox blocks"
+      "reason": "needs network access the sandbox blocks"
     }
   ],
   "packages": 6,
