@@ -1,4 +1,4 @@
-"""Human validation of a sample of findings (PRD 17.2): draw, write a CSV to label, score it."""
+"""Human validation of a sample of findings: draw, write a CSV to label, score it."""
 
 import csv
 import random

@@ -1,4 +1,4 @@
-"""Batch runs over a benchmark list, one `rerunnable run` subprocess per repo (FR-32).
+"""Batch runs over a benchmark list, one `rerunnable run` subprocess per repo.
 
 Layout under the bench directory:
 

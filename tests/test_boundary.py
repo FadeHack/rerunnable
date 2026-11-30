@@ -1,4 +1,4 @@
-"""The core must stay language-neutral (PRD section 7)."""
+"""The core must stay language-neutral: Python details live in the adapter."""
 
 import ast
 import re

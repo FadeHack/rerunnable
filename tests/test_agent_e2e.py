@@ -1,4 +1,4 @@
-"""Agent mode on the M4 fixtures, replayed offline from recorded replies. No key needed.
+"""Agent mode on the agent fixtures, replayed offline from recorded replies. No key needed.
 
 To record again, run `rerunnable run fixtures/<name> --llm-cache <empty dir>` with a model
 configured, and copy the directory to tests/llm/cassettes/<name>.

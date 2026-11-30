@@ -104,7 +104,7 @@ The drift check runs when tests fail in every run and at least 300 s of budget i
 
 In the 6 drift repos, the changes behind the failures are NumPy 2, setuptools dropping `pkg_resources`, a removed private matplotlib attribute, pandas refusing a float count, a removed jaxlib module, and a renamed attribute in MNE. Every one of these repos declares the package with no upper bound.
 
-The step 11 review traced 11 failing test suites to drift. The check confirms 5 of them. For 3 others the reinstall at the commit date itself failed: two need h5py built from source on arm64, and one gets a Python that the old PyTorch release has no build for. Those stay `tests_fail_as_is`, so the drift count is a lower bound.
+The taxonomy review of the baseline traced 11 failing test suites to drift. The check confirms 5 of them. For 3 others the reinstall at the commit date itself failed: two need h5py built from source on arm64, and one gets a Python that the old PyTorch release has no build for. Those stay `tests_fail_as_is`, so the drift count is a lower bound.
 
 ### Inconclusive
 

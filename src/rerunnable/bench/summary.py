@@ -1,4 +1,4 @@
-"""Benchmark metrics (PRD 17.2), computed only from the list and the finished reports."""
+"""Benchmark metrics, computed only from the list and the finished reports."""
 
 import math
 import re

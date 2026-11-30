@@ -1,4 +1,4 @@
-"""Dependency drift (PRD 17.5): failing tests rerun with the packages of the commit date.
+"""Dependency drift: failing tests rerun with the packages of the commit date.
 
 Tests that fail today and pass with packages released before the commit broke on a later
 release, not on the code. The environment is rebuilt in a second sandbox, so the first

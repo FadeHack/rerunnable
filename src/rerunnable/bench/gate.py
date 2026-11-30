@@ -1,4 +1,4 @@
-"""Fixture gate: recall on seeded flaws and false positives on controls (PRD 16.3)."""
+"""Fixture gate: recall on seeded flaws and false positives on controls."""
 
 import json
 import tomllib

@@ -1,4 +1,4 @@
-"""The frozen benchmark list: one row per repo, URL plus commit (FR-31)."""
+"""The frozen benchmark list: one row per repo, URL plus commit."""
 
 import csv
 import re

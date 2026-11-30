@@ -1,4 +1,7 @@
-"""A shareable dataset from bench passes (PRD 17.4, FR-34). No repo source is copied."""
+"""A shareable dataset from bench passes, with model replies for offline reruns.
+
+No repo source is copied.
+"""
 
 import hashlib
 import re
