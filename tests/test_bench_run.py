@@ -16,7 +16,7 @@ from rerunnable import cli
 from rerunnable.bench import run as brun
 from rerunnable.bench.repos import Repo, write
 from rerunnable.bench.run import Plan, argv, launch, load_state, run_all
-from rerunnable.findings import Verdict
+from rerunnable.findings import Inconclusive, Verdict
 from rerunnable.report import Baseline, Report, RunMeta
 from rerunnable.report import write as save
 from rerunnable.sandbox import LABEL
@@ -26,7 +26,7 @@ SHA = "a" * 40
 SHA2 = "b" * 40
 
 
-def report(verdict: str) -> Report:
+def report(verdict: str, inconclusive: list[Inconclusive] | None = None) -> Report:
     meta = RunMeta(
         tool_version="0",
         run_id="r",
@@ -43,7 +43,7 @@ def report(verdict: str) -> Report:
         checks_run=[],
         checks_not_run=[],
         findings=[],
-        inconclusive=[],
+        inconclusive=inconclusive or [],
         evidence=[],
     )
 
@@ -56,11 +56,16 @@ class Fake:
     """Stands in for the audit subprocess: writes a report, or not."""
 
     def __init__(
-        self, code: int | None = 4, verdict: str | None = "INCONCLUSIVE", status: str = "exit"
+        self,
+        code: int | None = 4,
+        verdict: str | None = "INCONCLUSIVE",
+        status: str = "exit",
+        intake: str = "",
     ):
         self.code = code
         self.verdict = verdict
         self.status = status
+        self.intake = intake
         self.calls: list[str] = []
 
     def __call__(self, r: Repo, dest: Path, stop: threading.Event) -> tuple[str, int | None]:
@@ -68,7 +73,8 @@ class Fake:
         run = dest / f"20261117T000000Z-{secrets.token_hex(3)}"
         run.mkdir(parents=True)
         if self.verdict:
-            save(report(self.verdict), run)
+            items = [Inconclusive(item="intake", reason=self.intake)] if self.intake else []
+            save(report(self.verdict, items), run)
         return self.status, self.code
 
 
@@ -140,6 +146,22 @@ def test_rerun_when_report_deleted(tmp_path: Path) -> None:
     (tmp_path / st["a"]["run"] / "report.json").unlink()
     run_all([repo("a")], tmp_path, Plan(mode="no-llm"), "1.0", fake)
     assert fake.calls == ["a", "a"]
+
+
+def test_clone_failure_is_kept_but_retried(tmp_path: Path) -> None:
+    fake = Fake(intake="clone failed for https://github.com/o/a")
+    (o,) = run_all([repo("a")], tmp_path, Plan(mode="no-llm"), "1.0", fake)
+    assert o.status == "done" and o.verdict == "INCONCLUSIVE"
+    assert o.reason.startswith("clone failed")
+    run_all([repo("a")], tmp_path, Plan(mode="no-llm"), "1.0", fake)
+    assert fake.calls == ["a", "a"]
+
+
+def test_other_intake_failure_is_finished(tmp_path: Path) -> None:
+    fake = Fake(intake="ref 'abc' not found in https://github.com/o/a")
+    run_all([repo("a")], tmp_path, Plan(mode="no-llm"), "1.0", fake)
+    (o,) = run_all([repo("a")], tmp_path, Plan(mode="no-llm"), "1.0", fake)
+    assert fake.calls == ["a"] and o.status == "skipped"
 
 
 def test_tool_error_has_no_verdict_and_is_retried(tmp_path: Path) -> None:
@@ -265,3 +287,26 @@ def test_tool_version_adds_the_revision(tmp_path: Path) -> None:
     v = brun.tool_version("1.0")
     assert v.startswith("1.0+") and len(v) > 4
     assert brun.tool_version("1.0", tmp_path) == "1.0"
+
+
+def git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
+
+
+def test_tool_version_dirty_only_for_package_edits(tmp_path: Path) -> None:
+    pkg = tmp_path / "src" / "pkg"
+    pkg.mkdir(parents=True)
+    (pkg / "a.py").write_text("x = 1\n")
+    (tmp_path / "notes.md").write_text("n\n")
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "c")
+    clean = brun.tool_version("1.0", pkg)
+    assert clean.startswith("1.0+") and not clean.endswith("-dirty")
+
+    (tmp_path / "notes.md").write_text("edited\n")
+    (tmp_path / "list.csv").write_text("new\n")
+    assert brun.tool_version("1.0", pkg) == clean
+
+    (pkg / "a.py").write_text("x = 2\n")
+    assert brun.tool_version("1.0", pkg) == clean + "-dirty"

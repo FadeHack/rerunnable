@@ -11,6 +11,7 @@ from rerunnable.evidence import Evidence, Store, sha256
 
 STAGE = "intake"
 MAX_BYTES = 500 * 1024**2
+CLONE_FAILED = "clone failed"
 GIT = ["git", "-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false"]
 URL_PREFIXES = ("http://", "https://", "git://", "ssh://", "git@", "file://")
 
@@ -98,7 +99,7 @@ def clone(url: str, ref: str | None, store: Store, dest: Path) -> list[str]:
     e, _ = git(store, args)
     ids = [e.id]
     if e.exit_code != 0:
-        raise IntakeError(f"clone failed for {url}", ids)
+        raise IntakeError(f"{CLONE_FAILED} for {url}", ids)
     if ref:
         e, _ = git(store, ["checkout", "--detach", "-q", ref], cwd=dest)
         ids.append(e.id)

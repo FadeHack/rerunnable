@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from rerunnable.bench.repos import Repo
+from rerunnable.intake import CLONE_FAILED
 from rerunnable.report import FILE, load_report
 from rerunnable.sandbox import LABEL
 
@@ -56,16 +57,26 @@ class Outcome:
     reason: str = ""
 
 
-def tool_version(version: str, src: Path = Path(__file__).parent) -> str:
+def tool_version(version: str, src: Path = Path(__file__).parent.parent) -> str:
     """The version plus the git revision when run from a checkout, so a code change
-    between batches is a different tool for resume."""
+    between batches is a different tool for resume. Only edits under `src` mark it
+    dirty: an edited list or doc does not change the tool."""
     r = subprocess.run(
-        ["git", "-C", str(src), "describe", "--always", "--dirty", "--abbrev=12"],
+        ["git", "-C", str(src), "describe", "--always", "--abbrev=12"],
         capture_output=True,
         text=True,
     )
     rev = r.stdout.strip()
-    return f"{version}+{rev}" if r.returncode == 0 and rev else version
+    if r.returncode != 0 or not rev:
+        return version
+    st = subprocess.run(
+        ["git", "-C", str(src), "status", "--porcelain", "--", "."],
+        capture_output=True,
+        text=True,
+    )
+    if st.stdout.strip():
+        rev += "-dirty"
+    return f"{version}+{rev}"
 
 
 def argv(r: Repo, dest: Path, plan: Plan) -> list[str]:
@@ -162,6 +173,8 @@ def load_state(path: Path) -> dict[str, dict[str, Any]]:
 def finished(row: dict[str, Any] | None, o: Outcome, bench: Path) -> bool:
     if not row or row.get("status") != "done":
         return False
+    if str(row.get("reason", "")).startswith(CLONE_FAILED):
+        return False
     key = (row.get("commit"), row.get("tool_version"), row.get("mode"), row.get("platform"))
     if key != (o.commit, o.tool_version, o.mode, o.platform):
         return False
@@ -184,7 +197,9 @@ def judge(o: Outcome, bench: Path, new: list[Path], status: str) -> Outcome:
     if o.exit in (0, 3, 4) and runs:
         rep = load_report(runs[-1])
         run = str(runs[-1].relative_to(bench))
-        return replace(o, status="done", run=run, verdict=str(rep.verdict))
+        why = next((i.reason for i in rep.inconclusive if i.item == "intake"), "")
+        why = why if why.startswith(CLONE_FAILED) else ""
+        return replace(o, status="done", run=run, verdict=str(rep.verdict), reason=why)
     if o.exit in (0, 3, 4):
         return replace(o, status="tool_error", reason=f"exit {o.exit} but no report")
     log = bench / "runs" / o.id / LOG
