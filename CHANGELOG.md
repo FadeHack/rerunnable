@@ -12,4 +12,4 @@ First release.
 - `rerunnable bench` runs, summarizes, validates and exports studies over a list of repos, with resume. `bench run --llm-offline` replays a whole pass from an exported dataset.
 - Live progress in the terminal with a colored verdict block, plain output when piped or in CI, and a start screen.
 - 31 fixture projects: 25 with seeded flaws, 6 controls with none.
-- A benchmark of 60 projects from JOSS papers, with the dataset to rerun it ([docs/benchmark.md](docs/benchmark.md)).
+- A benchmark of 60 projects from JOSS papers ([docs/benchmark.md](docs/benchmark.md)), with the dataset to rerun it on Zenodo ([doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197)).

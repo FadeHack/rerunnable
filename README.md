@@ -97,6 +97,8 @@ Every model reply is cached, and the replies a run used are copied into `llm/` i
 
 We audited 60 Python projects from papers in the Journal of Open Source Software, each at the release the paper reviewed. 36 failed, 11 passed with warnings, and 13 could not be fully checked. None passed without a warning. The most common reasons for FAIL were tests that fail as published (21) and installs that fail (8). The method, the full results and their limits are in [docs/benchmark.md](docs/benchmark.md). `rerunnable bench` runs the same kind of study on your own list ([benchmark/README.md](benchmark/README.md)).
 
+The dataset, with every report and the model replies needed to rerun it offline, is on Zenodo: [doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197).
+
 ## Docs
 
 - [How it works](docs/how-it-works.md): stages, verdict rules, evidence, the model's role
@@ -110,7 +112,7 @@ We audited 60 Python projects from papers in the Journal of Open Source Software
 
 ## Citing
 
-If you use rerunnable in research, please cite it. [CITATION.cff](CITATION.cff) has the details, and GitHub's "Cite this repository" button formats them.
+If you use rerunnable in research, please cite it. [CITATION.cff](CITATION.cff) has the details, and GitHub's "Cite this repository" button formats them. If you use the benchmark results, also cite the dataset ([doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197)).
 
 ## License
 

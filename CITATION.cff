@@ -8,7 +8,10 @@ abstract: >-
   runs its tests and documented commands twice, and compares the outputs.
   Every finding cites the logged commands, exit codes and file hashes behind it.
 authors:
-  - alias: FadeHack
+  - family-names: Maheshwari
+    given-names: Shivam
+    orcid: "https://orcid.org/0009-0004-8352-5896"
+    alias: FadeHack
 version: 1.0.0
 license: Apache-2.0
 repository-code: "https://github.com/FadeHack/rerunnable"
@@ -18,3 +21,14 @@ keywords:
   - scientific computing
   - python
   - software quality
+references:
+  - type: data
+    title: "rerunnable benchmark: reproducibility audits of 60 research software repositories"
+    authors:
+      - family-names: Maheshwari
+        given-names: Shivam
+        orcid: "https://orcid.org/0009-0004-8352-5896"
+    doi: 10.5281/zenodo.24728197
+    version: "1.0"
+    license: CC-BY-4.0
+    year: 2026

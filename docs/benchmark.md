@@ -274,4 +274,4 @@ In a first replay, one repo's test suite (about 670 s) hit a resource limit and 
 
 ## Data
 
-`rerunnable bench export` produces the dataset: the list, every report, logs trimmed to 32 KB, the model replies the agent pass used, the summaries, the labels, a datasheet and a checksum manifest. The baseline and the rerun passes will be archived together with a DOI at release. The dataset README gives the settings and the command to replay an agent pass offline.
+`rerunnable bench export` produces the dataset: the list, every report, logs trimmed to 32 KB, the model replies the agent pass used, the summaries, the labels, a datasheet and a checksum manifest. All four passes (baseline and rerun, with and without the model) are archived on Zenodo as one dataset: [doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197). Download the archive, check it with `shasum -a 256 -c MANIFEST.sha256`, and follow its README for the settings and the command to replay an agent pass offline.
