@@ -1,0 +1,13 @@
+{
+  "upload_type": "software",
+  "title": "rerunnable: a reproducibility auditor for scientific Python projects",
+  "creators": [
+    {"name": "Maheshwari, Shivam", "orcid": "0009-0004-8352-5896"}
+  ],
+  "description": "rerunnable audits a scientific Python project from a git URL or a local path. It installs the project in a locked-down container, checks its dependencies, runs its tests and documented commands twice, and compares the outputs. Every finding cites the logged commands, exit codes and file hashes behind it.",
+  "license": "Apache-2.0",
+  "keywords": ["reproducibility", "research software", "scientific computing", "python", "software quality"],
+  "related_identifiers": [
+    {"identifier": "10.5281/zenodo.24728197", "relation": "isSupplementedBy", "resource_type": "dataset", "scheme": "doi"}
+  ]
+}
