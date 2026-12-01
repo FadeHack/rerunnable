@@ -72,13 +72,13 @@ def model_mode(
 ) -> Mode | None:
     """Agent mode when the RERUNNABLE_LLM_* settings are present, else None."""
     try:
-        cfg = llm_config(env)
+        cfg = llm_config(env, offline)
     except ValueError as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(Exit.USAGE) from e
     if cfg is None:
         if offline:
-            typer.echo("error: --llm-offline needs the RERUNNABLE_LLM_* settings", err=True)
+            typer.echo("error: --llm-offline needs RERUNNABLE_LLM_MODEL", err=True)
             raise typer.Exit(Exit.USAGE)
         return None
     if rpm is not None:
@@ -261,6 +261,9 @@ def bench_run_cmd(
     platform: str | None = typer.Option(None, help="Container platform, e.g. linux/amd64."),
     redo: list[str] = typer.Option([], help="Rerun this id even if finished. Repeatable."),
     llm_cache: Path | None = typer.Option(None, help="Model reply cache directory."),
+    llm_offline: bool = typer.Option(
+        False, help="Answer from the cache only; a miss ends that repo's agent stage."
+    ),
     rpm: float | None = typer.Option(None, min=0.1, help="Model requests per minute, in total."),
 ) -> None:
     """Audit every included repo of a list, resuming where the last batch stopped."""
@@ -273,10 +276,13 @@ def bench_run_cmd(
     if unknown:
         typer.echo(f"error: --redo ids not in the list: {', '.join(sorted(unknown))}", err=True)
         raise typer.Exit(Exit.USAGE)
+    if no_llm and llm_offline:
+        typer.echo("error: --llm-offline needs the agent pass, not --no-llm", err=True)
+        raise typer.Exit(Exit.USAGE)
     mode = "no-llm"
     if not no_llm:
         try:
-            cfg = llm_config(load_env())
+            cfg = llm_config(load_env(), llm_offline)
         except ValueError as e:
             typer.echo(f"error: {e}", err=True)
             raise typer.Exit(Exit.USAGE) from e
@@ -292,6 +298,7 @@ def bench_run_cmd(
         rpm=rpm,
         llm_cache=llm_cache,
         platform=platform,
+        offline=llm_offline,
     )
     total = sum(r.included for r in rs)
     seen = [0]

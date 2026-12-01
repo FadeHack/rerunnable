@@ -63,11 +63,17 @@ def setting(
     return v
 
 
-def llm_config(env: Mapping[str, str]) -> LLMConfig | None:
+OFFLINE_URL = "https://offline.invalid/v1"
+
+
+def llm_config(env: Mapping[str, str], offline: bool = False) -> LLMConfig | None:
+    """Offline, only the model is needed: replies come from the cache and nothing is sent."""
     names = [BASE_URL, API_KEY, MODEL]
     vals = [env.get(n, "").strip() for n in names]
     if not any(vals):
         return None
+    if offline and vals[2]:
+        vals = [vals[0] or OFFLINE_URL, vals[1] or "offline", vals[2]]
     missing = [n for n, v in zip(names, vals, strict=True) if not v]
     if missing:
         raise ValueError(f"incomplete LLM config, missing: {', '.join(missing)}")

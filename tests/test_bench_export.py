@@ -204,6 +204,27 @@ def test_cache_entry_with_a_token_is_dropped(tmp_path: Path) -> None:
     assert res["cache"] == {"full-agent": 1}
 
 
+def test_datasheet_gives_the_offline_settings(tmp_path: Path) -> None:
+    lst, b = bench(tmp_path)
+    params = {"model": "m", "max_tokens": 8192, "stream": False, "temperature": 1.0}
+    params |= {"top_p": 0.95, "response_format": {"type": "json_schema", "json_schema": {}}}
+    entry = {"key": "k3", "params": params, "messages": [], "reply": {"text": "ok"}}
+    run = b / "runs" / "a" / "20261118T000000Z-000001"
+    put(run / "llm" / f"{'3' * 64}.json", json.dumps(entry))
+    out = tmp_path / "dataset"
+    export(load(lst), [b], out, home=HOME)
+    readme = (out / "README.md").read_text()
+    for line in [
+        "RERUNNABLE_LLM_MODEL=m",
+        "RERUNNABLE_LLM_MAX_TOKENS=8192",
+        "RERUNNABLE_LLM_TEMPERATURE=1.0",
+        "RERUNNABLE_LLM_TOP_P=0.95",
+        "RERUNNABLE_LLM_JSON_MODE=schema",
+        "--llm-cache full-agent/llm --llm-offline",
+    ]:
+        assert line in readme
+
+
 def test_export_refuses_a_used_directory(tmp_path: Path) -> None:
     lst, b = bench(tmp_path)
     out = tmp_path / "dataset"

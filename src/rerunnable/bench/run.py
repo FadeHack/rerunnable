@@ -40,6 +40,7 @@ class Plan:
     rpm: float | None = None
     llm_cache: Path | None = None
     platform: str | None = None
+    offline: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,8 @@ def argv(r: Repo, dest: Path, plan: Plan) -> list[str]:
         a += ["--rpm", str(plan.rpm / plan.concurrency)]
     if plan.llm_cache is not None:
         a += ["--llm-cache", str(plan.llm_cache)]
+    if plan.offline:
+        a += ["--llm-offline"]
     return a
 
 

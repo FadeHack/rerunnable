@@ -90,6 +90,13 @@ def test_argv_no_llm(tmp_path: Path) -> None:
     assert float(a[a.index("--budget") + 1]) < 1800
 
 
+def test_argv_offline(tmp_path: Path) -> None:
+    p = Plan(mode="agent", llm_cache=tmp_path / "c", offline=True)
+    a = argv(repo(), tmp_path / "d", p)
+    assert "--llm-offline" in a and a[a.index("--llm-cache") + 1] == str(tmp_path / "c")
+    assert "--llm-offline" not in argv(repo(), tmp_path / "d", Plan(mode="agent"))
+
+
 def test_argv_agent_splits_rate(tmp_path: Path) -> None:
     p = Plan(mode="agent", concurrency=2, rpm=10, llm_cache=tmp_path / "c")
     a = argv(repo(), tmp_path / "d", p)
@@ -257,6 +264,30 @@ def test_cli_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "a" in res.output and "INCONCLUSIVE" in res.output
     assert "1 done" in res.output
     assert (out / "state.jsonl").is_file()
+
+
+def test_cli_run_offline_needs_only_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lst = tmp_path / "repos.csv"
+    write(lst, [repo("a")])
+    monkeypatch.chdir(tmp_path)
+    for k in list(os.environ):
+        if k.startswith("RERUNNABLE_"):
+            monkeypatch.delenv(k)
+    monkeypatch.setenv("RERUNNABLE_LLM_MODEL", "m")
+    plans: list[Plan] = []
+
+    def spawn(plan: Plan) -> Fake:
+        plans.append(plan)
+        return Fake()
+
+    monkeypatch.setattr(brun, "spawn", spawn)
+    args = ["bench", "run", str(lst), "--out", str(tmp_path / "b")]
+    res = CliRunner().invoke(cli.app, args + ["--llm-offline", "--llm-cache", str(tmp_path / "c")])
+    assert res.exit_code == 0, res.output
+    assert plans[0].offline and plans[0].mode == "agent"
+    assert CliRunner().invoke(cli.app, args + ["--llm-offline", "--no-llm"]).exit_code == 2
 
 
 def test_cli_run_agent_needs_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4,6 +4,7 @@ No repo source is copied.
 """
 
 import hashlib
+import json
 import re
 import shutil
 from pathlib import Path
@@ -152,11 +153,42 @@ def export(
                 (dest / "llm").mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, dest / "llm" / f.name)
         passes[b.name] = sum(e.report is not None for e in es)
+        sets = settings(dest / "llm")
         cache[b.name] = len(seen) - sum(d.startswith(b.name + "/") for d in dropped)
-        info.append(about(b.name, es, state, cache[b.name]))
+        info.append(about(b.name, es, state, cache[b.name]) | {"settings": sets})
     (out / "README.md").write_text(datasheet(repos, info))
     manifest(out)
     return {"passes": passes, "cache": cache, "dropped": dropped}
+
+
+ENV_NAMES = {
+    "model": "MODEL",
+    "max_tokens": "MAX_TOKENS",
+    "temperature": "TEMPERATURE",
+    "top_p": "TOP_P",
+    "seed": "SEED",
+    "reasoning_effort": "REASONING_EFFORT",
+}
+
+
+def settings(llm: Path) -> list[list[str]]:
+    """The RERUNNABLE_LLM_* lines that rebuild the request parameters of the cached
+    replies, one set per distinct combination. Offline replay needs the same ones."""
+    found: list[list[str]] = []
+    for f in sorted(llm.glob("*.json")):
+        try:
+            params = json.loads(f.read_text()).get("params") or {}
+        except (json.JSONDecodeError, AttributeError):
+            continue
+        if not params.get("model"):
+            continue
+        lines = [f"RERUNNABLE_LLM_{n}={params[k]}" for k, n in ENV_NAMES.items() if k in params]
+        kind = (params.get("response_format") or {}).get("type")
+        mode = {"json_schema": "schema", "json_object": "object"}.get(kind or "", "off")
+        lines.append(f"RERUNNABLE_LLM_JSON_MODE={mode}")
+        if lines not in found:
+            found.append(lines)
+    return found
 
 
 def about(name: str, es: list[Any], state: dict[str, Any], cache: int) -> dict[str, Any]:
@@ -237,6 +269,25 @@ def datasheet(repos: list[Repo], info: list[dict[str, Any]]) -> str:
         "`rerunnable run <url> --ref <commit> --llm-cache <pass>/llm --llm-offline`,",
         "using the tool version in the table and the `RERUNNABLE_LLM_*` settings naming",
         "the same model (no request leaves the machine; a missing reply is an error).",
+        "",
+    ]
+    for p in info:
+        for lines in p.get("settings") or []:
+            out += [
+                f"A whole agent pass, here `{p['name']}`, reruns offline with these settings",
+                "(no endpoint or key is needed):",
+                "",
+                "```",
+                *lines,
+                f"rerunnable bench run repos.csv --out <new folder> "
+                f"--llm-cache {p['name']}/llm --llm-offline",
+                "```",
+                "",
+            ]
+    out += [
+        "A reply is found only when the request is the same, so a rerun matches where the",
+        "environment and the outputs the model was shown match; elsewhere the agent stage",
+        "stops on the missing reply, which the report records.",
         "",
         "## Licenses",
         "",

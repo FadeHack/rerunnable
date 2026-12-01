@@ -187,6 +187,15 @@ def test_offline_needs_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
     assert runner.invoke(cli.app, ["run", "x", "--llm-offline"]).exit_code == 2
 
 
+def test_offline_with_only_the_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    seen = capture(monkeypatch, tmp_path, {"RERUNNABLE_LLM_MODEL": "m"})
+    args = ["run", "x", "--llm-offline", "--llm-cache", str(tmp_path / "c")]
+    res = runner.invoke(cli.app, args)
+    assert res.exit_code == 0, res.output
+    m = seen["mode"]
+    assert isinstance(m, Mode) and m.provider.offline and m.provider.model == "m"
+
+
 def test_incomplete_llm_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     capture(monkeypatch, tmp_path, {"RERUNNABLE_LLM_MODEL": "m"})
     res = runner.invoke(cli.app, ["run", "x"])

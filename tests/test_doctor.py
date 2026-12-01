@@ -87,6 +87,14 @@ def test_llm_config_hides_key() -> None:
     assert "sk-secret-123" not in repr(cfg)
 
 
+def test_llm_config_offline_needs_only_the_model() -> None:
+    cfg = llm_config({"RERUNNABLE_LLM_MODEL": "m", "RERUNNABLE_LLM_TOP_P": "0.9"}, offline=True)
+    assert cfg is not None and cfg.model == "m" and cfg.top_p == 0.9
+    assert ".invalid/" in cfg.base_url
+    with pytest.raises(ValueError, match="RERUNNABLE_LLM_API_KEY"):
+        llm_config({"RERUNNABLE_LLM_MODEL": "m"})
+
+
 def test_llm_partial_is_error() -> None:
     with pytest.raises(ValueError, match="RERUNNABLE_LLM_MODEL"):
         llm_config({k: v for k, v in ENV.items() if k != "RERUNNABLE_LLM_MODEL"})
