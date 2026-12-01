@@ -24,6 +24,18 @@ After changing a report model, regenerate the schema:
 uv run python -m rerunnable.report > schemas/report.schema.json
 ```
 
+## Fixtures
+
+Each project in `fixtures/` has one known flaw, or none for the controls, and its expected result is in `fixtures/expected.toml`. To audit one, check its golden report, and check recall over all of them:
+
+```
+uv run rerunnable run fixtures/rand-unseeded
+uv run pytest tests/test_e2e.py -k rand-unseeded
+uv run rerunnable bench gate
+```
+
+The end-to-end tests need Docker. `uv run pytest -m "not docker"` skips them.
+
 ## Rules
 
 - Tests come first for anything that produces a verdict. A finding is not added until a test proves the auditor catches it.

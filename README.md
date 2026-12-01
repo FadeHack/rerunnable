@@ -29,14 +29,15 @@ You need Python 3.11 or newer and a running Docker (Docker Desktop, or Docker En
 pipx install rerunnable
 ```
 
-or `uv tool install rerunnable`. From source:
+or, with [uv](https://docs.astral.sh/uv/), `uv tool install rerunnable`. From source:
 
 ```
 git clone https://github.com/FadeHack/rerunnable
 cd rerunnable
-uv sync
-uv run rerunnable --help
+uv tool install .
 ```
+
+If the shell then cannot find `rerunnable`, run `pipx ensurepath` or `uv tool update-shell` and open a new terminal. To work on the code instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Then check that everything is ready:
 
@@ -53,6 +54,8 @@ rerunnable run https://github.com/owner/project --ref v1.2.0
 ```
 
 `--ref` takes a commit, tag or branch. Without it, the audit uses the default branch. A local path works too: `rerunnable run ./my-project`.
+
+To try it, audit one of the small projects in `fixtures/` from a clone of this repo. `rerunnable run fixtures/rand-unseeded` should end in FAIL with exit code 3, because its script draws random numbers without a seed. `rerunnable run fixtures/clean` should PASS.
 
 The run writes a directory under `runs/` with `report.html`, `report.md` and `report.json`, the evidence log, and every command's output. The terminal shows the verdict and the worst findings. The exit code tells scripts the result:
 
