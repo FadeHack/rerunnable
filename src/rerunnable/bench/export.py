@@ -110,6 +110,7 @@ def export(
     home: str | None = None,
     tool: str | None = None,
     secrets: list[str] | None = None,
+    doi: str | None = None,
 ) -> dict[str, Any]:
     """Each bench directory becomes <out>/<its name>, laid out so bench summarize reads it."""
     names = [b.name for b in benches]
@@ -163,7 +164,7 @@ def export(
         sets = settings(dest / "llm")
         cache[b.name] = len(seen) - sum(d.startswith(b.name + "/") for d in dropped)
         info.append(about(b.name, es, state, cache[b.name]) | {"settings": sets})
-    (out / "README.md").write_text(datasheet(repos, info))
+    (out / "README.md").write_text(datasheet(repos, info, doi))
     manifest(out)
     return {"passes": passes, "cache": cache, "dropped": dropped}
 
@@ -215,7 +216,7 @@ def about(name: str, es: list[Any], state: dict[str, Any], cache: int) -> dict[s
     }
 
 
-def datasheet(repos: list[Repo], info: list[dict[str, Any]]) -> str:
+def datasheet(repos: list[Repo], info: list[dict[str, Any]], doi: str | None = None) -> str:
     inc = sum(r.included for r in repos)
     out = [
         "# rerunnable benchmark dataset",
@@ -223,6 +224,10 @@ def datasheet(repos: list[Repo], info: list[dict[str, Any]]) -> str:
         "Audit results from `rerunnable bench run` on a fixed list of public research",
         "repositories. Each repository was audited at the commit in `repos.csv`.",
         "",
+    ]
+    if doi:
+        out += [f"DOI: https://doi.org/{doi}", ""]
+    out += [
         "## Contents",
         "",
         f"- `repos.csv`: the list, {len(repos)} rows, {inc} included. Columns: id, url,",
@@ -303,6 +308,8 @@ def datasheet(repos: list[Repo], info: list[dict[str, Any]]) -> str:
         "",
         "The audited repositories keep their own licenses (the `license` column). Logs and",
         "prompt excerpts are third-party text quoted for analysis.",
+        "",
+        "The rest (reports, summaries, labels and this datasheet) is licensed CC-BY-4.0.",
         "",
     ]
     return "\n".join(out)

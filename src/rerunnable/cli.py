@@ -391,11 +391,12 @@ def export_cmd(
     path: Path = typer.Argument(..., help="The benchmark list (CSV) the passes ran."),
     benches: list[Path] = typer.Argument(..., help="Bench directories, one per pass."),
     out: Path = typer.Option(Path("dataset"), help="Dataset directory; must be new or empty."),
+    doi: str | None = typer.Option(None, help="The dataset's DOI, for the datasheet."),
 ) -> None:
     """Write a shareable dataset: reports, trimmed logs, model replies, a manifest."""
     try:
         rs = repos.load(path)
-        res = bexp.export(rs, benches, out, secrets=[load_env().get(API_KEY, "")])
+        res = bexp.export(rs, benches, out, secrets=[load_env().get(API_KEY, "")], doi=doi)
     except (OSError, ValueError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(Exit.USAGE) from e

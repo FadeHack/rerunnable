@@ -270,3 +270,17 @@ def test_cli_export_then_summarize_the_export(tmp_path: Path) -> None:
     first = json.loads((b / "summary.json").read_text())["summary"]
     second = json.loads((out / "full-agent" / "summary.json").read_text())["summary"]
     assert first == second
+
+
+def test_datasheet_license_and_doi(tmp_path: Path) -> None:
+    lst, b = bench(tmp_path)
+    export(load(lst), [b], tmp_path / "plain", home=HOME)
+    plain = (tmp_path / "plain" / "README.md").read_text()
+    assert "CC-BY-4.0" in plain
+    assert "doi.org" not in plain
+
+    out = tmp_path / "dataset"
+    args = ["bench", "export", str(lst), str(b), "--out", str(out), "--doi", "10.5281/zenodo.123"]
+    res = CliRunner().invoke(cli.app, args)
+    assert res.exit_code == 0, res.output
+    assert "https://doi.org/10.5281/zenodo.123" in (out / "README.md").read_text()
