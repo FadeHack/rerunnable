@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" width="880" height="400" role="img" aria-labelledby="t d">
+  <title id="t">How rerunnable works</title>
+  <desc id="d">A repository goes through six stages in a locked-down container: intake, environment, dependencies, tests, documented commands and determinism. Every command is logged as evidence. Findings cite that evidence and decide the verdict. An optional model reads the docs for commands and tries repairs on a copy, but never sets the verdict.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .h { font-size: 14px; font-weight: 600; }
+    .s { font-size: 12px; fill: #59636e; }
+    .m { font-size: 12px; fill: #8250df; }
+    .mh { font-size: 13px; font-weight: 600; fill: #8250df; }
+    .box { fill: #f6f8fa; stroke: #d1d9e0; stroke-width: 1; }
+    .key { fill: #f6f8fa; stroke: #1f2328; stroke-width: 1.5; }
+    .lane { fill: none; stroke: #8250df; stroke-width: 1; stroke-dasharray: 5 4; }
+    .arrow { stroke: #8c959f; stroke-width: 1.5; fill: none; marker-end: url(#tip); }
+    .tie { stroke: #d1d9e0; stroke-width: 1; }
+    .ask { stroke: #8250df; stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+    .tip { fill: #8c959f; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .s { fill: #9198a1; }
+      .m, .mh { fill: #ab7df8; }
+      .box { fill: #151b23; stroke: #3d444d; }
+      .key { fill: #151b23; stroke: #e6edf3; }
+      .lane, .ask { stroke: #ab7df8; }
+      .arrow { stroke: #6e7681; }
+      .tie { stroke: #3d444d; }
+      .tip { fill: #6e7681; }
+    }
+  </style>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="tip" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="lane" x="20" y="14" width="840" height="50" rx="6"/>
+  <text class="mh" x="36" y="36">Optional model</text>
+  <text class="m" x="36" y="54">Reads the README for commands to run, suggests causes, and tries repairs on a copy. It never sets the verdict.</text>
+
+  <path class="ask" d="M630 64 V106"/>
+  <path class="ask" d="M400 64 V106"/>
+
+  <text class="s" x="20" y="96">In a locked-down container: no network outside the install step</text>
+
+  <g>
+    <rect class="box" x="20" y="108" width="122" height="84" rx="6"/>
+    <text class="h" x="32" y="132">Intake</text>
+    <text class="s" x="32" y="152">Clone at a commit,</text>
+    <text class="s" x="32" y="168">find the layout</text>
+
+    <rect class="box" x="164" y="108" width="122" height="84" rx="6"/>
+    <text class="h" x="176" y="132">Environment</text>
+    <text class="s" x="176" y="152">Install with only the</text>
+    <text class="s" x="176" y="168">package index open</text>
+
+    <rect class="box" x="308" y="108" width="122" height="84" rx="6"/>
+    <text class="h" x="320" y="132">Dependencies</text>
+    <text class="s" x="320" y="152">Declared against</text>
+    <text class="s" x="320" y="168">imported, pins</text>
+
+    <rect class="box" x="452" y="108" width="122" height="84" rx="6"/>
+    <text class="h" x="464" y="132">Tests</text>
+    <text class="s" x="464" y="152">Run twice; failing</text>
+    <text class="s" x="464" y="168">tests rerun on the</text>
+    <text class="s" x="464" y="184">releases of that date</text>
+
+    <rect class="box" x="596" y="108" width="122" height="84" rx="6"/>
+    <text class="h" x="608" y="132">Commands</text>
+    <text class="s" x="608" y="152">Run what the docs</text>
+    <text class="s" x="608" y="168">say to run, twice</text>
+
+    <rect class="box" x="740" y="108" width="120" height="84" rx="6"/>
+    <text class="h" x="752" y="132">Determinism</text>
+    <text class="s" x="752" y="152">Compare outputs</text>
+    <text class="s" x="752" y="168">between the runs</text>
+  </g>
+
+  <path class="arrow" d="M142 150 H162"/>
+  <path class="arrow" d="M286 150 H306"/>
+  <path class="arrow" d="M430 150 H450"/>
+  <path class="arrow" d="M574 150 H594"/>
+  <path class="arrow" d="M718 150 H738"/>
+
+  <path class="tie" d="M81 192 V226 M225 192 V226 M369 192 V226 M513 192 V226 M657 192 V226 M800 192 V226"/>
+  <rect class="box" x="20" y="226" width="840" height="40" rx="6"/>
+  <text class="h" x="36" y="251">Evidence log</text>
+  <text class="s" x="140" y="251">every command, exit code, log and output file, each with its hash</text>
+
+  <path class="arrow" d="M440 266 V298"/>
+
+  <rect class="box" x="20" y="300" width="260" height="76" rx="6"/>
+  <text class="h" x="36" y="326">Findings</text>
+  <text class="s" x="36" y="346">21 categories, each citing evidence</text>
+
+  <path class="arrow" d="M280 338 H308"/>
+
+  <rect class="key" x="310" y="300" width="260" height="76" rx="6"/>
+  <text class="h" x="326" y="326">Verdict</text>
+  <text class="s" x="326" y="346">PASS, PASS_WITH_WARNINGS, FAIL,</text>
+  <text class="s" x="326" y="362">or INCONCLUSIVE</text>
+
+  <path class="arrow" d="M570 338 H598"/>
+
+  <rect class="box" x="600" y="300" width="260" height="76" rx="6"/>
+  <text class="h" x="616" y="326">Report</text>
+  <text class="s" x="616" y="346">report.json, report.md, report.html</text>
+</svg>

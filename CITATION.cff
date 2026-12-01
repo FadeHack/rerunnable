@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "rerunnable: a reproducibility auditor for scientific Python projects"
+abstract: >-
+  rerunnable audits a scientific Python project from a git URL or a local path.
+  It installs the project in a locked-down container, checks its dependencies,
+  runs its tests and documented commands twice, and compares the outputs.
+  Every finding cites the logged commands, exit codes and file hashes behind it.
+authors:
+  - alias: FadeHack
+version: 1.0.0
+license: Apache-2.0
+repository-code: "https://github.com/FadeHack/rerunnable"
+keywords:
+  - reproducibility
+  - research software
+  - scientific computing
+  - python
+  - software quality
