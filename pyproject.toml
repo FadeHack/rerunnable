@@ -6,7 +6,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
-    { name = "FadeHack", email = "shiva101fb@gmail.com" }
+    { name = "Shivam Maheshwari", email = "shiva101fb@gmail.com" }
 ]
 requires-python = ">=3.11"
 keywords = ["reproducibility", "research software", "scientific computing", "audit"]
