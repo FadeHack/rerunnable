@@ -11,7 +11,7 @@ from rerunnable.evidence import Evidence
 from rerunnable.findings import RANK, Category, Finding, Inconclusive, Severity, Verdict, verdict
 from rerunnable.rows import DetRow, DriftRow, ExecRow, TestRuns
 
-SCHEMA_VERSION = "0.7"
+SCHEMA_VERSION = "0.8"
 FILE = "report.json"
 CHECKS = ["dependencies", "determinism", "entry_points", "install", "tests"]
 # Pipeline order, and the stage whose findings decide each check.
@@ -120,6 +120,7 @@ class Agent(BaseModel):
     invalid: int = 0
     truncated: int = 0
     cached: int = 0
+    masked: int = 0
     stop: Literal["done", "steps", "calls", "time", "error"] | None = None
     reason: str | None = None
     notes: list[str] = []

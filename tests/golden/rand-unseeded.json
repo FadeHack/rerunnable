@@ -3,6 +3,7 @@
     "budget": null,
     "cached": 0,
     "invalid": 0,
+    "masked": 0,
     "mode": "disabled",
     "model": null,
     "notes": [],

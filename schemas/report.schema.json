@@ -25,6 +25,11 @@
           "title": "Invalid",
           "type": "integer"
         },
+        "masked": {
+          "default": 0,
+          "title": "Masked",
+          "type": "integer"
+        },
         "mode": {
           "default": "disabled",
           "enum": [
@@ -1384,6 +1389,7 @@
         "budget": null,
         "cached": 0,
         "invalid": 0,
+        "masked": 0,
         "mode": "disabled",
         "model": null,
         "notes": [],
@@ -1544,7 +1550,7 @@
       "$ref": "#/$defs/RunMeta"
     },
     "schema_version": {
-      "default": "0.7",
+      "default": "0.8",
       "title": "Schema Version",
       "type": "string"
     },

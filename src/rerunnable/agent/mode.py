@@ -148,6 +148,7 @@ class Mode:
             "prompts": self.prompts,
             "budget": Budget(steps=b.steps, calls=b.calls, seconds=b.seconds),
             "cached": self.provider.hits,
+            "masked": self.provider.masked,
         }
         if s is not None:
             fields.update(

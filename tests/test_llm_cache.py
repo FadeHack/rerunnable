@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fakes import FakeProvider
 
-from rerunnable.llm.cache import Cache, Cached, default_root, key
+from rerunnable.llm.cache import Cache, Cached, default_root, key, mask
 from rerunnable.llm.provider import LLMError, Reply
 
 MSGS = [{"role": "system", "content": "json only"}, {"role": "user", "content": "hi"}]
@@ -137,3 +137,34 @@ def test_schema_is_part_of_the_key(tmp_path: Path) -> None:
     assert isinstance(c.inner, FakeProvider)
     assert c.inner.schemas == [None, schema]
     assert c.chat(MSGS, schema).cached
+
+
+def test_mask_hides_timings_only() -> None:
+    a = "==== 1 failed, 2 passed in 2.33s (0:00:02) ====\nResolved 40 packages in 85ms"
+    b = "===== 1 failed, 2 passed in 12.4s (0:00:12) =====\nResolved 40 packages in 1.2s"
+    assert mask(a) == mask(b)
+    assert mask("2026-11-25 10:01:02,123 - INFO") == mask("2026-12-01T07:00:00 - INFO")
+    assert mask("1 failed in 2s") != mask("2 failed in 2s")
+    assert mask("budget 600 s left") == mask("budget 590 s left")
+    assert "numpy==2.0" in mask("numpy==2.0")
+
+
+def timed(t: str, n: int = 1) -> list[dict[str, str]]:
+    return [MSGS[0], {"role": "user", "content": f"== {n} error in {t} =="}]
+
+
+def test_offline_matches_with_timings_masked(tmp_path: Path) -> None:
+    wrap(tmp_path, [Reply("x", "stop", "m")]).chat(timed("2.33s"))
+    c = wrap(tmp_path, [], offline=True)
+    assert c.chat(timed("12.45s")).text == "x"
+    assert (c.hits, c.masked) == (1, 1)
+    assert c.used == [key(c.params(), timed("2.33s"))]
+    with pytest.raises(LLMError, match="offline"):
+        c.chat(timed("2.33s", n=2))
+
+
+def test_online_does_not_match_masked(tmp_path: Path) -> None:
+    wrap(tmp_path, [Reply("x", "stop", "m")]).chat(timed("2.33s"))
+    c = wrap(tmp_path, [Reply("y", "stop", "m")])
+    assert c.chat(timed("12.45s")).text == "y"
+    assert c.masked == 0

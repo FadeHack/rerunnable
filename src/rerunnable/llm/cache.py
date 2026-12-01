@@ -4,6 +4,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Mapping
@@ -21,6 +22,25 @@ def key(params: dict[str, Any], messages: Messages) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+STAMP = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d)?([.,]\d+)?(Z|[+-]\d\d:?\d\d)?")
+CLOCK = re.compile(r"\(\d+:\d\d:\d\d\)")
+TIME = re.compile(r"\b\d+(\.\d+)?\s?(ms|s|sec|seconds|min)\b")
+RULE = re.compile(r"={3,}")
+
+
+def mask(text: str) -> str:
+    """Text with timings and timestamps blanked, for offline replay of a run whose
+    tool output differs only in how long things took."""
+    text = STAMP.sub("<stamp>", text)
+    text = CLOCK.sub("<clock>", text)
+    text = TIME.sub("<time>", text)
+    return RULE.sub("===", text)
+
+
+def masked_key(params: dict[str, Any], messages: Messages) -> str:
+    return key(params, [{**m, "content": mask(m.get("content", ""))} for m in messages])
+
+
 def default_root(env: Mapping[str, str]) -> Path:
     base = env.get("XDG_CACHE_HOME") or str(Path(env.get("HOME", "~")) / ".cache")
     return Path(base).expanduser() / "rerunnable" / "llm"
@@ -29,9 +49,18 @@ def default_root(env: Mapping[str, str]) -> Path:
 class Cache:
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.loose: dict[str, str] | None = None
 
     def path(self, k: str) -> Path:
         return self.root / f"{k}.json"
+
+    def load(self, k: str) -> Reply | None:
+        try:
+            doc = json.loads(self.path(k).read_text())
+            data = {n: v for n, v in doc["reply"].items() if n in FIELDS}
+            return Reply(**data, cached=True)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return None
 
     def get(self, k: str, params: dict[str, Any], messages: Messages) -> Reply | None:
         try:
@@ -42,6 +71,19 @@ class Cache:
             return Reply(**data, cached=True)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
+
+    def find_masked(self, params: dict[str, Any], messages: Messages) -> str | None:
+        """The key of an entry equal to this request once timings are masked."""
+        if self.loose is None:
+            self.loose = {}
+            for f in sorted(self.root.glob("*.json")):
+                try:
+                    doc = json.loads(f.read_text())
+                    mk = masked_key(doc["params"], doc["messages"])
+                except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                    continue
+                self.loose.setdefault(mk, f.stem)
+        return self.loose.get(masked_key(params, messages))
 
     def put(self, k: str, params: dict[str, Any], messages: Messages, reply: Reply) -> None:
         data = dataclasses.asdict(reply)
@@ -68,6 +110,7 @@ class Cached:
         self.offline = offline
         self.hits = 0
         self.misses = 0
+        self.masked = 0
         self.used: list[str] = []
 
     def params(self, schema: Schema | None = None) -> dict[str, Any]:
@@ -82,6 +125,13 @@ class Cached:
             self.mark(k)
             return hit
         if self.offline:
+            near = self.cache.find_masked(params, messages)
+            doc = self.cache.load(near) if near else None
+            if near and doc is not None:
+                self.hits += 1
+                self.masked += 1
+                self.mark(near)
+                return doc
             raise LLMError(f"no cached reply for request {k[:12]} (offline)", attempts=0)
         self.misses += 1
         reply = self.inner.chat(messages, schema)
