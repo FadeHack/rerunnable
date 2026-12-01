@@ -13,8 +13,11 @@ authors:
     orcid: "https://orcid.org/0009-0004-8352-5896"
     alias: FadeHack
 version: 1.0.0
+doi: 10.5281/zenodo.24728742
+date-released: 2026-12-02
 license: Apache-2.0
 repository-code: "https://github.com/FadeHack/rerunnable"
+url: "https://pypi.org/project/rerunnable/"
 keywords:
   - reproducibility
   - research software

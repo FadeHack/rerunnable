@@ -1,5 +1,7 @@
 # rerunnable
 
+[![PyPI](https://img.shields.io/pypi/v/rerunnable)](https://pypi.org/project/rerunnable/) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24728742.svg)](https://doi.org/10.5281/zenodo.24728742)
+
 Can someone else rerun this and get the same results?
 
 `rerunnable` audits a scientific Python project from a git URL or a local path. It installs the project in a locked-down container, compares the declared dependencies with the imports, runs the tests and the commands the README documents, and runs them again to see whether the outputs change. Every finding cites the logged commands, exit codes and file hashes behind it, so you can check the evidence yourself.
@@ -112,7 +114,7 @@ The dataset, with every report and the model replies needed to rerun it offline,
 
 ## Citing
 
-If you use rerunnable in research, please cite it. [CITATION.cff](https://github.com/FadeHack/rerunnable/blob/main/CITATION.cff) has the details, and GitHub's "Cite this repository" button formats them. If you use the benchmark results, also cite the dataset ([doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197)).
+If you use rerunnable in research, please cite it ([doi:10.5281/zenodo.24728742](https://doi.org/10.5281/zenodo.24728742), which always points to the latest version). [CITATION.cff](https://github.com/FadeHack/rerunnable/blob/main/CITATION.cff) has the details, and GitHub's "Cite this repository" button formats them. If you use the benchmark results, also cite the dataset ([doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197)).
 
 ## License
 
