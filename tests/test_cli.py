@@ -7,6 +7,8 @@ from typer.testing import CliRunner
 from rerunnable import cli, doctor
 from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
+from rerunnable.bench import repos
+from rerunnable.bench import run as brun
 from rerunnable.doctor import Check
 from rerunnable.findings import Verdict
 from rerunnable.llm.provider import OpenAICompat
@@ -229,3 +231,32 @@ def test_compare_two_runs(tmp_path: Path) -> None:
 
 def test_compare_needs_a_report(tmp_path: Path) -> None:
     assert runner.invoke(cli.app, ["compare", str(tmp_path)]).exit_code == 2
+
+
+def no_docker(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*a: object) -> object:
+        raise AssertionError("must not start")
+
+    monkeypatch.setattr(cli, "which", lambda name: None)
+    monkeypatch.setattr(cli, "audit", boom)
+    monkeypatch.setattr(brun, "run_all", boom)
+
+
+def test_run_without_docker_stops_early(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    no_docker(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    res = runner.invoke(cli.app, ["run", "somewhere", "--no-llm"])
+    assert res.exit_code == 1
+    assert "Docker not found" in res.output
+    assert "rerunnable doctor" in res.output
+    assert not (tmp_path / "runs").exists()
+
+
+def test_bench_run_without_docker_stops_early(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    no_docker(monkeypatch)
+    monkeypatch.setattr(repos, "load", lambda path: [])
+    res = runner.invoke(cli.app, ["bench", "run", "list.csv", "--no-llm", "--out", str(tmp_path)])
+    assert res.exit_code == 1
+    assert "Docker not found" in res.output

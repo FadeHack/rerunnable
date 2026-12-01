@@ -3,6 +3,7 @@ import os
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
+from shutil import which
 
 import typer
 
@@ -100,6 +101,12 @@ def doctor_cmd(
         raise typer.Exit(Exit.TOOL_ERROR)
 
 
+def need_docker() -> None:
+    if which("docker") is None:
+        typer.echo("error: Docker not found. Install Docker, then run: rerunnable doctor", err=True)
+        raise typer.Exit(Exit.TOOL_ERROR)
+
+
 @app.command("run")
 def run_cmd(
     target: str = typer.Argument(..., help="Git URL or local path."),
@@ -124,6 +131,7 @@ def run_cmd(
     rpm: float | None = typer.Option(None, min=0.1, help="Model requests per minute."),
 ) -> None:
     """Audit one repository."""
+    need_docker()
     con = term.console(os.environ, stderr=True)
     lim = Limits(cpus=cpus, memory=memory, timeout=timeout, platform=platform)
     plan = Budget(steps=max_steps, calls=max_calls, seconds=agent_time)
@@ -275,6 +283,7 @@ def bench_run_cmd(
         platform=platform,
         offline=llm_offline,
     )
+    need_docker()
     total = sum(r.included for r in rs)
     seen = [0]
 

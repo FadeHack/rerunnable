@@ -62,7 +62,7 @@ The run writes a directory under `runs/` with `report.html`, `report.md` and `re
 | code | meaning |
 |---|---|
 | 0 | PASS or PASS_WITH_WARNINGS |
-| 1 | tool error |
+| 1 | tool error, for example Docker not found |
 | 2 | usage error |
 | 3 | FAIL |
 | 4 | INCONCLUSIVE |
