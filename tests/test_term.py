@@ -166,3 +166,11 @@ def test_run_piped_output_is_plain(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     assert res.exit_code == 3
     assert "intake fetching x" in res.output
     assert "\x1b" not in res.output
+
+
+def test_verdict_short_commit() -> None:
+    r = report("PASS")
+    r = r.model_copy(update={"run": r.run.model_copy(update={"commit": "f" * 40})})
+    con, buf = flat()
+    term.verdict(con, r, Path("runs/r"))
+    assert f"@ {'f' * 12}\n" in buf.getvalue()

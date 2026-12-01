@@ -108,7 +108,9 @@ def verdict(con: Console, r: Report, root: Path) -> None:
     c = counts(r.findings)
     head = f"[bold {COLORS[r.verdict]}]{r.verdict}[/]"
     con.print(f"{head}  {c}" if c else head, highlight=False)
-    con.print(f"  {r.run.target} @ {r.run.commit or 'no commit'}", markup=False, highlight=False)
+    con.print(
+        f"  {r.run.target} @ {(r.run.commit or 'no commit')[:12]}", markup=False, highlight=False
+    )
     shown = sorted((f for f in r.findings if f.scope == "as_is"), key=lambda f: RANK[f.severity])
     for f in shown[:TOP]:
         con.print(f"  {f.severity:<8} {f.category}  {f.title}", markup=False, highlight=False)

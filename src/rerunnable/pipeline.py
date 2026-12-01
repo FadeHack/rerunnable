@@ -138,7 +138,7 @@ def stages(
         license=it.license,
         languages=it.languages,
     )
-    on("intake", f"commit {it.commit or 'none'}, {it.size} bytes")
+    on("intake", f"commit {(it.commit or 'none')[:12]}, {it.size} bytes")
     return check_tree(it.path, store, run_id, opts, out, meta, on, deadline, mode)
 
 
@@ -285,7 +285,9 @@ def check_tree(
         out.extend(dout)
         extra["determinism"] = drows
         bad = sum(1 for r in drows if r.status in {"differs", "only_in_one_run"})
-        on("determinism", f"{len(drows)} outputs compared, {bad} differ")
+        n = len(drows)
+        outs = f"{n} output{'' if n == 1 else 's'}"
+        on("determinism", f"{outs} compared, {bad} differ{'s' if bad == 1 else ''}")
 
         if mode is not None and not repaired:
             agent_stages(mode, store, sb, ad, path, plan.env, run_id, opts, out, meta, on)
