@@ -15,6 +15,8 @@ from rerunnable.report import write as save
 HOME = "/home/alice"
 TOKEN = "ghp_" + "x" * 36
 KEY = "sk-" + "k" * 30
+VENV = "/home/alice/src/rerunnable/.venv"
+TMP = "/var/folders/wh/bpdpx0000gn/T"
 
 
 def repo(id: str) -> Repo:
@@ -51,7 +53,8 @@ def run_dir(b: Path, id: str) -> Path:
     put(run / "env" / "snapshot.txt", "numpy==2.0\n")
     entry = {"key": "k1", "params": {}, "messages": [], "reply": {"text": "ok"}}
     put(run / "llm" / f"{'1' * 64}.json", json.dumps(entry))
-    put(b / "runs" / id / "bench.log", f"cd {b}\n")
+    log = f"cd {b}\n$ {VENV}/bin/python -m rerunnable run x\ncopy at {TMP}/rerunnable-q1/repo\n"
+    put(b / "runs" / id / "bench.log", log)
     return run
 
 
@@ -99,6 +102,11 @@ def test_scrub_paths_and_tokens() -> None:
     assert TOKEN not in out and KEY not in out and "a" * 30 not in out
     assert "bob@example.org" in out
     assert "bob@example.org" not in scrub(s, [], emails=True)
+
+
+def test_scrub_mac_temp_dirs() -> None:
+    s = f"{TMP}/rerunnable-x/repo and /private{TMP}/y"
+    assert scrub(s, []) == "<tmp>/rerunnable-x/repo and <tmp>/y"
 
 
 def test_scrub_given_secrets() -> None:
@@ -162,9 +170,11 @@ def test_export_trims_logs_but_keeps_diffs_whole(tmp_path: Path) -> None:
 def test_export_leaves_no_host_paths_tokens_or_log_emails(tmp_path: Path) -> None:
     lst, b = bench(tmp_path)
     out = tmp_path / "dataset"
-    export(load(lst), [b], out, home=HOME)
+    export(load(lst), [b], out, home=HOME, tool=VENV)
     all = texts(out)
     assert HOME not in all and str(b) not in all and str(tmp_path) not in all
+    assert "/var/folders" not in all
+    assert "$ <venv>/bin/python -m rerunnable run x" in all
     assert TOKEN not in all
     assert "bob@example.org" not in all
     ev = out / "full-agent" / "runs" / "a" / "20261118T000000Z-000001" / "evidence.jsonl"

@@ -7,6 +7,7 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ TOKENS = re.compile(
     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[\w-]{10,})"
     r"|(?i:bearer)\s+[\w.~+/-]{20,}=*"
 )
+TMP = re.compile(r"(?:/private)?/var/folders/[^/\s]+/[^/\s]+/T\b")
 EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b")
 
 
@@ -53,6 +55,7 @@ def scrub(
         s = s.replace(old, new)
     for x in secrets or []:
         s = s.replace(x, "<redacted>")
+    s = TMP.sub("<tmp>", s)
     s = TOKENS.sub("<redacted>", s)
     if emails:
         s = EMAIL.sub("<email>", s)
@@ -105,6 +108,7 @@ def export(
     benches: list[Path],
     out: Path,
     home: str | None = None,
+    tool: str | None = None,
     secrets: list[str] | None = None,
 ) -> dict[str, Any]:
     """Each bench directory becomes <out>/<its name>, laid out so bench summarize reads it."""
@@ -118,12 +122,15 @@ def export(
     out.mkdir(parents=True, exist_ok=True)
     write_list(out / "repos.csv", repos)
     home = str(Path.home()) if home is None else home
+    tool = sys.prefix if tool is None else tool
     passes: dict[str, int] = {}
     cache: dict[str, int] = {}
     dropped: list[str] = []
     info = []
     for b in benches:
         paths = [(str(b.resolve()), "<bench>"), (str(b.absolute()), "<bench>")]
+        if tool:
+            paths.append((tool, "<venv>"))
         if home:
             paths.append((home, "~"))
         w = Writer(out, paths, [x for x in secrets or [] if x])
@@ -254,7 +261,8 @@ def datasheet(repos: list[Repo], info: list[dict[str, Any]]) -> str:
         "",
         "## Redaction",
         "",
-        "Host paths are replaced by `<bench>` (the pass folder) and `~` (the home folder).",
+        "Host paths are replaced by `<bench>` (the pass folder), `<venv>` (the tool's Python",
+        "environment), `<tmp>` (the macOS temp folder) and `~` (the home folder).",
         "Strings shaped like access tokens are replaced by `<redacted>`, and email addresses",
         "in logs by `<email>`. Model replies cannot be edited without breaking their keys, so",
         "an entry that contains a token is left out instead.",
