@@ -250,6 +250,18 @@ Found in the rerun labelling, not yet fixed:
 4. Tests that only run through a project's own runner (for example `blenderproc run`) are run with pytest and reported as failing.
 5. A package declared only in docs requirements, but installed anyway as a dependency of a declared package, is reported as needing an unstated install step.
 
+## Offline rerun
+
+The rerun agent pass was replayed from the dataset with no model access: only the model name and its settings were set, with no endpoint or key, so every reply came from the archived cache (`bench run --llm-offline`). A request matches when it is the same after masking run noise (timings, timestamps, memory addresses, temp folder names, sizes of trimmed output).
+
+- All 60 repos finished, with no model calls.
+- 747 of 778 requests (96%) were answered from the archive, 352 of them after masking.
+- The verdict matched the archived pass on 60 of 60 repos.
+- The after-repair result matched on 28 of 35 repos with a repair. In 6 of the other 7, a missing reply stopped the repair before it was checked again; in one, the check came back inconclusive.
+- 31 requests missed, in 15 repos. The causes are the environment, not the tool: packages released after the archived run (for example a new `platformdirs`, and `torch` now pulling CUDA wheels), output order that changes between runs, and later requests that depend on an earlier miss.
+
+In a first replay, one repo's test suite (about 670 s) hit a resource limit and the verdict came out INCONCLUSIVE; in the second it finished within the limits. Verdicts that rest on long test suites can depend on the machine and its load.
+
 ## Limitations
 
 - 60 repos, one source (JOSS), Python only. JOSS papers are reviewed software, so this likely overstates how well research code in general runs.
@@ -262,4 +274,4 @@ Found in the rerun labelling, not yet fixed:
 
 ## Data
 
-`rerunnable bench export` produces the dataset: the list, every report, logs trimmed to 32 KB, the model replies the agent pass used, the summaries, the labels, a datasheet and a checksum manifest. The baseline and the rerun passes will be archived together with a DOI at release.
+`rerunnable bench export` produces the dataset: the list, every report, logs trimmed to 32 KB, the model replies the agent pass used, the summaries, the labels, a datasheet and a checksum manifest. The baseline and the rerun passes will be archived together with a DOI at release. The dataset README gives the settings and the command to replay an agent pass offline.

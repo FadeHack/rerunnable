@@ -275,19 +275,21 @@ def datasheet(repos: list[Repo], info: list[dict[str, Any]]) -> str:
         for lines in p.get("settings") or []:
             out += [
                 f"A whole agent pass, here `{p['name']}`, reruns offline with these settings",
-                "(no endpoint or key is needed):",
+                "(rerunnable 1.0 or later; no endpoint or key is needed):",
                 "",
                 "```",
-                *lines,
+                *[f"export {x}" for x in lines],
                 f"rerunnable bench run repos.csv --out <new folder> "
                 f"--llm-cache {p['name']}/llm --llm-offline",
                 "```",
                 "",
             ]
     out += [
-        "A reply is found only when the request is the same, so a rerun matches where the",
-        "environment and the outputs the model was shown match; elsewhere the agent stage",
-        "stops on the missing reply, which the report records.",
+        "A reply is used when the request is the same once run noise is masked (timings,",
+        "timestamps, memory addresses, temp folder names, sizes of trimmed output); the",
+        "report counts these in `agent.masked`. Where the environment differs, for example",
+        "after a new package release, the request differs and the agent stage stops on the",
+        "missing reply, which the report records.",
         "",
         "## Licenses",
         "",
