@@ -1,6 +1,6 @@
 [project]
 name = "rerunnable"
-version = "0.1.0"
+version = "1.0.0"
 description = "Reproducibility auditor for scientific Python projects."
 readme = "README.md"
 license = "Apache-2.0"
@@ -9,18 +9,32 @@ authors = [
     { name = "FadeHack", email = "shiva101fb@gmail.com" }
 ]
 requires-python = ">=3.11"
+keywords = ["reproducibility", "research software", "scientific computing", "audit"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering",
     "Topic :: Software Development :: Quality Assurance",
 ]
 dependencies = [
     "packaging>=26.3",
     "pydantic>=2.14.3",
+    "rich>=15.0.0",
     "typer>=0.29.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/FadeHack/rerunnable"
+Documentation = "https://github.com/FadeHack/rerunnable/tree/main/docs"
+Issues = "https://github.com/FadeHack/rerunnable/issues"
+Changelog = "https://github.com/FadeHack/rerunnable/blob/main/CHANGELOG.md"
 
 [project.scripts]
 rerunnable = "rerunnable.cli:app"
