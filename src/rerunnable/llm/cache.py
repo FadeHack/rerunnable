@@ -26,14 +26,21 @@ STAMP = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d)?([.,]\d+)?(Z|[+-]\d\d:?
 CLOCK = re.compile(r"\(\d+:\d\d:\d\d\)")
 TIME = re.compile(r"\b\d+(\.\d+)?\s?(ms|s|sec|seconds|min)\b")
 RULE = re.compile(r"={3,}")
+ADDR = re.compile(r"\b0x[0-9a-f]{6,}\b")
+TEMP = re.compile(r"\.?\btmp[A-Za-z0-9_]{6,}\b|\.tmp[A-Za-z0-9_]{4,}\b")
+TOTAL = re.compile(r"(last \d+ of )\d+( bytes)")
 
 
 def mask(text: str) -> str:
-    """Text with timings and timestamps blanked, for offline replay of a run whose
-    tool output differs only in how long things took."""
+    """Text with run noise blanked (timings, timestamps, memory addresses, temp folder
+    names, sizes of trimmed output), for offline replay of a run whose tool output
+    differs only in those."""
     text = STAMP.sub("<stamp>", text)
     text = CLOCK.sub("<clock>", text)
     text = TIME.sub("<time>", text)
+    text = ADDR.sub("<addr>", text)
+    text = TEMP.sub("<tmp>", text)
+    text = TOTAL.sub(r"\1<n>\2", text)
     return RULE.sub("===", text)
 
 

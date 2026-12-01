@@ -149,6 +149,17 @@ def test_mask_hides_timings_only() -> None:
     assert "numpy==2.0" in mask("numpy==2.0")
 
 
+def test_mask_hides_addresses_temp_names_and_totals() -> None:
+    assert mask("<f at 0xffff5fc30a40>") == mask("<f at 0xffff7605cd60>")
+    uv = "-I/tmp/uv-cache/builds-v0/"
+    assert mask(uv + ".tmpClIr09/x") == mask(uv + ".tmp2aB9xQ/x")
+    assert mask("/tmp/tmpk3j_x9qz/out") == mask("/tmp/tmp81hd0a2c/out")
+    a = '<data note="last 3000 of 114949 bytes">'
+    assert mask(a) == mask('<data note="last 3000 of 115016 bytes">')
+    assert mask(a) != mask('<data note="last 6000 of 114949 bytes">')
+    assert mask("exit 0x1") == "exit 0x1"
+
+
 def timed(t: str, n: int = 1) -> list[dict[str, str]]:
     return [MSGS[0], {"role": "user", "content": f"== {n} error in {t} =="}]
 
