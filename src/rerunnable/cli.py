@@ -5,9 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import typer
-from rich.console import Console
 
-from rerunnable import __version__, commands, doctor, versus
+from rerunnable import __version__, doctor, term, versus
 from rerunnable.agent.loop import Budget
 from rerunnable.agent.mode import Mode
 from rerunnable.bench import export as bexp
@@ -17,13 +16,13 @@ from rerunnable.bench import summary as bsum
 from rerunnable.bench import validate as bval
 from rerunnable.config import API_KEY, ENV_FILE, llm_config, merged_env
 from rerunnable.exitcodes import Exit
-from rerunnable.findings import Verdict, counts
+from rerunnable.findings import Verdict
 from rerunnable.intake import MAX_BYTES
 from rerunnable.llm.cache import Cache, Cached, default_root
 from rerunnable.llm.provider import OpenAICompat
 from rerunnable.pipeline import Options, audit
 from rerunnable.render import Format, write_all
-from rerunnable.report import FILE, Report, load_report
+from rerunnable.report import FILE, load_report
 from rerunnable.sandbox import Limits
 
 app = typer.Typer(help="Check whether a project can be rerun with the same results.")
@@ -45,13 +44,15 @@ def show_version(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
+@app.callback(invoke_without_command=True)
 def main(
+    ctx: typer.Context,
     version: bool = typer.Option(
         False, "--version", callback=show_version, is_eager=True, help="Show version and exit."
     ),
 ) -> None:
-    pass
+    if ctx.invoked_subcommand is None:
+        term.start(term.console(os.environ), __version__)
 
 
 def load_env() -> dict[str, str]:
@@ -99,24 +100,6 @@ def doctor_cmd(
         raise typer.Exit(Exit.TOOL_ERROR)
 
 
-def summary(con: Console, r: Report, root: Path) -> None:
-    con.print()
-    c = counts(r.findings)
-    head = f"{r.verdict} ({c})" if c else str(r.verdict)
-    con.print(f"[bold]{head}[/bold]  {r.run.target} @ {r.run.commit or 'no commit'}")
-    for f in r.findings:
-        con.print(f"  {f.severity:<8} {f.category}  {f.title}", markup=False)
-    for i in r.inconclusive:
-        con.print(f"  inconclusive {i.item}: {i.reason}", markup=False)
-    if r.checks_not_run:
-        con.print(f"  not run yet: {', '.join(r.checks_not_run)}", markup=False)
-    if r.agent.mode == "agent":
-        con.print(f"  baseline: {r.baseline.verdict}", markup=False)
-    if r.repair and r.repair.verdict and r.repair.headline:
-        con.print(f"  after repair: {r.repair.verdict}, {r.repair.headline}", markup=False)
-    con.print(f"  report: {root / 'report.html'}", markup=False)
-
-
 @app.command("run")
 def run_cmd(
     target: str = typer.Argument(..., help="Git URL or local path."),
@@ -141,7 +124,7 @@ def run_cmd(
     rpm: float | None = typer.Option(None, min=0.1, help="Model requests per minute."),
 ) -> None:
     """Audit one repository."""
-    con = Console(stderr=True, highlight=False, soft_wrap=True)
+    con = term.console(os.environ, stderr=True)
     lim = Limits(cpus=cpus, memory=memory, timeout=timeout, platform=platform)
     plan = Budget(steps=max_steps, calls=max_calls, seconds=agent_time)
     mode = None
@@ -157,22 +140,14 @@ def run_cmd(
         agent=plan,
     )
 
-    with con.status("starting") as status:
-
-        def on(stage: str, msg: str) -> None:
-            status.update(f"{stage}: {msg}")
-            if con.is_terminal:
-                con.print(f"  {stage:<10} {msg}", markup=False)
-            else:
-                con.print(f"{commands.now():%H:%M:%S} {stage} {msg}", markup=False)
-
-        try:
+    try:
+        with term.Stages(con, live=con.is_terminal) as on:
             report, root = audit(target, out, opts, on, mode)
-        except KeyError as e:
-            con.print(f"error: {e.args[0]}", markup=False)
-            raise typer.Exit(Exit.USAGE) from e
+    except KeyError as e:
+        con.print(f"error: {e.args[0]}", markup=False)
+        raise typer.Exit(Exit.USAGE) from e
 
-    summary(con, report, root)
+    term.verdict(con, report, root)
     raise typer.Exit(EXITS[report.verdict])
 
 

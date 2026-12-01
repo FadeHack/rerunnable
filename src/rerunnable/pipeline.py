@@ -225,8 +225,9 @@ def check_tree(
             return extra
         on("env", f"{env.environment.packages if env.environment else '?'} packages")
 
-        on("deps", "scanning imports")
+        on("imports", "scanning imports")
         scan = sb.run("exec", probe.scan, plan.env, dep_rules.STAGE, timeout=SCAN_TIMEOUT)
+        on("imports", "scanned")
 
         on("test", "running tests")
         tr = run_tests(sb, ad, det, plan.env, d.evidence, argv=probe.trace)
