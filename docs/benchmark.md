@@ -170,29 +170,29 @@ The provider's daily quota ran out partway through the rerun's agent pass, which
 
 A seeded sample of 30 as-is findings above info severity (`rerunnable bench sample`, seed 1), drawn so every category that occurs has at least one, was labelled correct, wrong or unclear against the source. Unclear labels count in neither direction. The weighted figure scales each category's precision by its share of all 433 findings, since the draw oversamples rare categories.
 
-Two readings were made independently:
+Two raters labelled the sample independently. The first is the author. The second is a research software engineer with five years of Python experience who was not involved in building the tool; they labelled the same findings later, from the same pages with nothing that showed the first rater's labels, and could open every repository at the audited commit.
 
 | reading | correct | wrong | unclear | precision | weighted |
 |---|---|---|---|---|---|
 | first rater | 19 | 6 | 5 | 76% | 76% |
-| second rater | 17 | 10 | 3 | 63% | 53% |
+| second rater | 18 | 11 | 1 | 62% | 51% |
 
-The two agree on 20 of 30. The first rater labelled without prior knowledge of the projects, from a page that gave the claim, the facts and the evidence for each finding, and was unsure on several. The second read the repositories' source. The disagreements are spread over seven categories, most often `install_needs_unstated_steps` (3) and `undeclared_dependency` (2). The second reading's weighted figure is lower because it judged `undeclared_dependency`, which makes up 42% of all findings, correct in 3 of 6 decided cases against 4 of 6.
+The two agree on 18 of 30 (Cohen's kappa 0.26 over the three labels). The first rater labelled without prior knowledge of the projects, from a page that gave the claim, the facts and the evidence for each finding, and was unsure on several. The disagreements are spread over nine categories, most often `install_needs_unstated_steps` (3) and `undeclared_dependency` (2). The second rater was stricter, often where the tool skipped a step the project documents outside its package metadata (a download, a conda install) or missed a dependency declared in a place it did not read. The second rater's weighted figure is lower because they judged `undeclared_dependency`, which makes up 42% of all findings, correct in 3 of 7 decided cases against 4 of 6.
 
-Both readings judged every sampled `install_failed`, `system_library_missing`, `conflicting_dependency_constraints`, `hardcoded_absolute_path` and `resource_limit_exceeded` finding correct. Dependency bookkeeping was the weakest area: several "undeclared" packages were in fact declared in places the tool did not read.
+Both raters judged every sampled `install_failed`, `system_library_missing`, `conflicting_dependency_constraints` and `hardcoded_absolute_path` finding correct. The first also judged the `resource_limit_exceeded` finding correct; the second marked it unclear, since an exit code of 137 alone does not prove the memory limit was the cause. Dependency bookkeeping was the weakest area: several "undeclared" packages were in fact declared in places the tool did not read.
 
 ### Rerun
 
-Of the 30 sampled findings, 15 are unchanged in the rerun and keep their labels, 13 are gone, and 2 changed form. Of the first rater's 6 "wrong" labels, 5 are among the findings that are gone. The rerun was then labelled on 18 findings: the 2 that changed form, all 6 `dependency_drift` findings, and a seeded draw of 10 from the 26 other findings the rerun added. The same two raters labelled them the same way.
+Of the 30 sampled findings, 15 are unchanged in the rerun and keep their labels, 13 are gone, and 2 changed form. Of the first rater's 6 "wrong" labels, 5 are among the findings that are gone. Of the second rater's 11, 7 are gone, and 3 more fell on findings that changed form or were reclassified, whose new versions the same rater judged correct. The rerun was then labelled on 18 findings: the 2 that changed form, all 6 `dependency_drift` findings, and a seeded draw of 10 from the 26 other findings the rerun added. The same two raters labelled them the same way.
 
 | reading | correct | wrong | unclear | precision |
 |---|---|---|---|---|
 | first rater, 18 new | 15 | 1 | 2 | 94% |
 | second rater, 18 new | 13 | 5 | 0 | 72% |
 | first rater, all 33 | 29 | 1 | 3 | 97% |
-| second rater, all 33 | 27 | 5 | 1 | 84% |
+| second rater, all 33 | 26 | 6 | 1 | 81% |
 
-The two readings agree on 14 of the 18 new labels. Both judged all six `dependency_drift` findings correct. The 33 are not a random sample of the rerun: the 15 carried findings are what remained after the fixes removed most of the wrong ones, and the drift findings were included because they decide verdicts. These figures say the fixes worked on the findings they targeted, not what the rerun's precision is overall. A fresh seeded sample of the rerun would be needed for that.
+The two raters agree on 14 of the 18 new labels (kappa 0.42). Both judged all six `dependency_drift` findings correct. 4 of the second rater's 5 "wrong" labels among the 18 fall on the problems listed under "Found in the rerun labelling" below. The 33 are not a random sample of the rerun: the 15 carried findings are what remained after the fixes removed most of the wrong ones, and the drift findings were included because they decide verdicts. These figures say the fixes worked on the findings they targeted, not what the rerun's precision is overall. A fresh seeded sample of the rerun would be needed for that.
 
 ## Taxonomy review
 
@@ -274,4 +274,4 @@ In a first replay, one repo's test suite (about 670 s) hit a resource limit and 
 
 ## Data
 
-`rerunnable bench export` produces the dataset: the list, every report, logs trimmed to 32 KB, the model replies the agent pass used, the summaries, the labels, a datasheet and a checksum manifest. All four passes (baseline and rerun, with and without the model) are archived on Zenodo as one dataset: [doi:10.5281/zenodo.24728197](https://doi.org/10.5281/zenodo.24728197). Download the archive, check it with `shasum -a 256 -c MANIFEST.sha256`, and follow its README for the settings and the command to replay an agent pass offline.
+`rerunnable bench export` produces the dataset: the list, every report, logs trimmed to 32 KB, the model replies the agent pass used, the summaries, the labels, a datasheet and a checksum manifest. All four passes (baseline and rerun, with and without the model) are archived on Zenodo as one dataset: [doi:10.5281/zenodo.24728196](https://doi.org/10.5281/zenodo.24728196) (version 1.1 adds the second rater's labels). Download the archive, check it with `shasum -a 256 -c MANIFEST.sha256`, and follow its README for the settings and the command to replay an agent pass offline.

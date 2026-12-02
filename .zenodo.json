@@ -8,6 +8,6 @@
   "license": "Apache-2.0",
   "keywords": ["reproducibility", "research software", "scientific computing", "python", "software quality"],
   "related_identifiers": [
-    {"identifier": "10.5281/zenodo.24728197", "relation": "isSupplementedBy", "resource_type": "dataset", "scheme": "doi"}
+    {"identifier": "10.5281/zenodo.24728196", "relation": "isSupplementedBy", "resource_type": "dataset", "scheme": "doi"}
   ]
 }

@@ -277,6 +277,7 @@ def test_datasheet_license_and_doi(tmp_path: Path) -> None:
     export(load(lst), [b], tmp_path / "plain", home=HOME)
     plain = (tmp_path / "plain" / "README.md").read_text()
     assert "CC-BY-4.0" in plain
+    assert "`validation-second.csv`" in plain
     assert "doi.org" not in plain
 
     out = tmp_path / "dataset"

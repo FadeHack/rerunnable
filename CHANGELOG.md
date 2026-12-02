@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Benchmark validation reports an independent second rater, with Cohen's kappa ([docs/benchmark.md](docs/benchmark.md#validation)). The dataset is at version 1.1 with those labels.
+- The dataset README describes `validation-second.csv`.
+
 ## 1.0.0 (2026-12-02)
 
 First release.
